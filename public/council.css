@@ -1,0 +1,44 @@
+#civicList{display:grid;gap:6px;margin-top:7px}
+#civicList[hidden],#civicList [hidden]{display:none}
+#civicList button{display:flex;align-items:center;text-align:left;background:#193641;border:1px solid #b99d6499;border-radius:8px;gap:12px;overflow:hidden;font-size:.92rem;min-height:42px}
+#civicList i{width:78px;align-self:stretch;min-height:57px;background:url(civic.webp) left center/200% 100%}
+#civicList [data-office=workers] i{background:url(village.webp) center/cover}
+#civicList [data-office=hospital] i{background-position:right center}
+#civicList button:hover{border-color:var(--gold);background-color:#234651}
+#civicList small,#council small{display:block;color:#bdd1d4;line-height:1.5;font-size:.81rem;margin-top:2px}
+#civicList #shieldOpen{justify-content:center;color:var(--gold);font-size:.85rem}
+.civLinks{display:flex;gap:7px;margin:10px 0}
+#desk .civLinks{margin:10px 16px}
+.civLinks button,.gameDialog .civLinks button{border:1px solid #ad986d91;border-radius:6px;background:#23404b;padding:9px 6px;font-size:.85rem;color:var(--gold);font-weight:700;flex:1}
+#mayor.civAlert{box-shadow:inset 0 -3px var(--gold);color:var(--gold)}
+#council{width:min(590px,95vw);max-height:91dvh;font-size:.92rem;font-variant-numeric:tabular-nums;overflow:hidden}
+#council[open]{display:flex;flex-direction:column}
+.civHead{display:flex;align-items:center;justify-content:space-between;padding:20px 22px;gap:10px;background:linear-gradient(90deg,#0c2230fa,#1129379c 73%,#062032cc),url(desk.webp) center 49%/cover;border-bottom:1px solid var(--line)}
+#council .civHead h2{color:var(--gold)}
+#council #civClose{font-size:1.5rem;padding:0;width:39px;height:39px;flex:none}
+#civBody{padding:16px 21px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;overflow-wrap:anywhere}
+#council h3{font:500 1.29rem Source,serif;color:var(--gold);margin:18px 0 7px}
+#council p{font-size:.89rem;color:#cedde1;line-height:1.55;margin:10px 0}
+#council button{min-height:38px}
+#council button:disabled{opacity:.65}
+.civRow,.civStat,.civActions,.civStep{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.civRow{padding:12px 0;border-bottom:1px solid #9ab8bd35;flex-wrap:wrap}
+.civRow>div:first-child{min-width:125px;flex:1}
+.civRow strong,.civRow>[data-until]{color:var(--gold)}
+.civRow .civStep strong{min-width:27px;text-align:center}
+#council .civStep button{font-size:1.25rem;width:39px;padding:2px}
+.civStat{padding:11px 13px;background:#0b202a;border:1px solid var(--line);border-radius:8px;font-size:.88rem;flex-wrap:wrap}
+.civStat b{color:var(--gold);font:500 1.33rem Source,serif}
+.civBar{display:flex;height:8px;margin:13px 0 5px;background:#091c27;border-radius:5px;overflow:hidden}
+.civBar i{background:#73b9ad}
+.civBar i+i{background:#edbf76}
+.civActions{flex-wrap:wrap;justify-content:start;margin-top:12px}
+#council label{display:block;color:#eaca93;font-weight:700;font-size:.8rem;margin:9px 0}
+#council input,#council textarea,#council select{width:100%;min-width:0;border-radius:6px;border:1px solid #789298;color:var(--text);background:#0a1f2b;font:500 1rem Manrope,sans-serif;padding:10px;margin-top:4px}
+.civPair{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.civThread{max-height:35dvh;overflow:auto;padding:8px 0;scrollbar-width:thin}
+.civLetter{background:#274653;width:fit-content;max-width:88%;border-radius:9px 9px 9px 0;padding:9px 13px;margin:6px 0;white-space:pre-wrap}
+.civLetter.sent{margin-left:auto;background:#2b534e;border-radius:9px 9px 0 9px}
+#council .civLetter small{color:#f4d698;margin:0 0 4px}
+#civResult:not(:empty){color:var(--gold);padding:12px 18px;border-top:1px solid var(--line);background:#0c202c}
+@media(max-width:520px){#civBody,.civHead{padding:13px}#council button{padding:9px;font-size:.83rem}#council .civRow{font-size:.87rem}#civicList i{width:62px}#civicList button{gap:8px}#civicList small{font-size:.76rem}.civRow [data-do=research]{flex-basis:100%}}

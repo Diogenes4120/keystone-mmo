@@ -1,0 +1,68 @@
+#profileTab{margin-left:16px;gap:8px;display:flex;align-items:center;height:100%;font-size:.92rem;font-weight:700;color:var(--gold);white-space:nowrap}
+#profileTab img,#playerDialog .photoLine img{object-fit:cover;background:#0c1f2a;border:1px solid #d7b477;border-radius:50%;box-shadow:0 0 0 3px #ae966622}
+#profileTab img{width:36px;height:36px}
+#profileTab img[src="crest.svg"]{padding:5px}
+#rankTab span:last-child{display:none}
+#playerDialog{width:min(465px,94vw);max-height:92dvh;overflow:auto;scrollbar-width:thin}
+.playerBanner{display:flex;justify-content:space-between;align-items:flex-start;background:linear-gradient(85deg,#081e2cef,#10263236),linear-gradient(0deg,#0c212be0,transparent),url(valley.webp) center 50%/cover;padding:22px;gap:12px;border-bottom:1px solid #ad9154}
+#playerDialog .playerBanner h2{font-size:2.05rem;margin-top:5px}
+#playerKicker{text-transform:uppercase;letter-spacing:.14em;font-size:.78rem;color:var(--gold);font-weight:800}
+#playerDialog #playerClose{font-size:1.45rem;background:#102630ed;flex:none;width:38px;height:38px;padding:0}
+#playerBody{padding:21px 22px;overflow-wrap:anywhere;font-size:1rem;line-height:1.45}
+#playerBody p{margin:0 0 16px}
+#playerBody small,#profileFeedback{font-size:.875rem;color:#bad0d6;display:block}
+#playerBody a{display:flex;align-items:center;justify-content:center;min-height:43px;border-radius:7px;text-decoration:none;color:var(--gold);font-weight:700}
+#playerBody a[hidden]{display:none}
+#playerBody .quietAction{border:1px solid #789194;margin:10px 0 15px}
+#playerBody .mainAction{background:linear-gradient(#f4d595,#e3b666);color:#132630;border:1px solid var(--gold);font-size:1rem;font-weight:800}
+#playerBody .mainAction:hover{filter:brightness(1.08)}
+#playerBody .photoLine{display:flex;gap:19px;align-items:center;margin-bottom:17px}
+#playerDialog .photoLine img{width:92px;height:92px;flex:none}
+#playerDialog .photoLine img[src="crest.svg"]{padding:14px}
+#playerDialog .photoLine>div{min-width:0}
+#playerName{font:500 1.65rem/1.14 Source,serif;margin:0 0 6px;color:var(--gold)}
+#playerGuild{font-size:.95rem;margin-bottom:3px}
+#playerBio{white-space:pre-wrap}
+#profileScores{display:flex;justify-content:space-around;padding:13px 4px;border-radius:8px;background:#0b202b;border:1px solid #637d827a;text-align:center}
+#profileScores span{font:500 1.55rem Source,serif;display:block;margin-top:4px;color:var(--gold)}
+#profileScores b,#profileHome b,#profileTitles b{font-size:.85rem;color:#bcced4}
+#profileHome>div,#profileTitles>div{display:flex;gap:8px;align-items:baseline;justify-content:space-between;border-bottom:1px solid #6c8b9259;padding:12px 0}
+#profileHome b{flex:none}
+#profileHome span,#profileTitles span{text-align:right}
+#profileTitles span{color:var(--gold)}
+#playerForm label{display:block;font-size:.94rem;font-weight:700;margin:13px 0;color:var(--gold)}
+#playerForm label span{font-size:.82rem;color:#bad0d6;font-weight:500}
+#playerForm input[type=text],#profileName,#profileBio{display:block;background:#0b202c;border:1px solid #6f9299;padding:10px 12px;color:var(--text);width:100%;border-radius:7px;font:500 1rem Manrope,sans-serif;margin-top:6px}
+#profileBio{resize:vertical}
+#playerForm .photoPick,#removePhoto{display:inline-flex;align-items:center;font-size:.875rem;font-weight:700;margin:0 4px 6px 0;position:relative;overflow:hidden;padding:8px 10px;border:1px solid #879c9d93;border-radius:7px;background:#22434f;vertical-align:middle}
+#playerForm #removePhoto[hidden]{display:none}
+#playerForm .photoPick:focus-within{outline:2px solid var(--gold)}
+#portraitFile{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.playerActions{display:flex;gap:8px;margin-top:18px}
+.playerActions button{flex:1;min-height:44px}
+#playerBody #playerLogout{width:max-content;margin:10px auto -8px;font-size:.91rem;color:#bfd1d6}
+#profileFeedback:not(:empty){color:var(--gold);margin-top:12px}
+#world #realmLog .worldAuthor{display:inline;text-align:left;overflow-wrap:anywhere;border:0;background:none;color:#a2e4da;padding:0;font-size:.94rem}
+#world #realmLog .Count .worldAuthor,#world #realmLog .King .worldAuthor{color:var(--gold)}
+#world #realmLog .worldAuthor:hover{text-decoration:underline}
+#standings .rankProfile{display:block;margin:0 auto 13px;color:var(--gold)}
+@media(max-width:1710px){.count{display:none}.search{margin-left:auto}nav{margin-left:15px}}
+@media(max-width:1430px){#profileTab span{display:none}.brand{font-size:1.2rem}#profileTab{margin-left:10px}.search:not(:focus-within){max-width:174px}}
+@media(max-width:1320px){header .brand{font-size:0;gap:0}header .brand img{width:30px}header{padding-inline:14px}}
+@media(max-width:1010px){header .brand{display:none}#profileTab img{height:32px;width:32px}}
+@media(max-width:665px){header{padding-inline:5px}#profileTab{margin-left:6px;min-width:34px;justify-content:center}#profileTab img{width:28px;height:28px}#rankTab span:first-of-type{display:none}#rankTab span:last-child{display:inline}header .search:focus-within{z-index:3}#playerBody{padding:18px}#playerDialog .photoLine img{width:78px;height:78px}}
+@media(max-width:385px){#playerBody{padding:15px}#profileScores b{font-size:.75rem}#profileTab{margin-left:0}#playerForm .photoPick{padding:8px}}
+@media(max-width:340px){#home svg{display:block}#home{font-size:0;gap:0;min-width:27px}}
+#playerBody [hidden]{display:none!important}
+#accountTabs{display:flex;gap:4px;border-radius:9px;background:#081f2b;padding:4px;margin:0 0 16px}
+#accountTabs button{flex:1;background:transparent;border-color:transparent;color:#b4cbd4;min-height:40px}
+#accountTabs [aria-pressed=true]{background:#284755;border:1px solid #5b818c;color:var(--gold)}
+#accountIntro{color:#dcebee;font-size:.96rem}
+#emailForm label{display:block;font-weight:700;font-size:.94rem;color:var(--gold);margin:14px 0 5px}
+#emailForm input{border-radius:7px;border:1px solid #6f9299;background:#0b202c;color:var(--text);width:100%;padding:11px 12px;font:500 1rem Manrope,sans-serif}
+#emailForm input:focus{outline:2px solid var(--gold);outline-offset:2px}
+#playerWelcome .mainAction,#playerWelcome .quietAction{display:block;width:100%;min-height:46px;margin:18px 0 10px}
+#playerWelcome .quietAction{margin-top:0}
+#playerBody .accountLink{display:block;min-height:40px;background:none;border:none;color:var(--gold);font-size:.92rem;margin:0 auto;text-decoration:underline;text-underline-offset:3px}
+#playerWelcome button:disabled{opacity:.58;cursor:default}
+#emailNote{margin-top:14px}

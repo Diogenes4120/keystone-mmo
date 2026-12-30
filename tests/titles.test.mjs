@@ -1,0 +1,182 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {database} from './sqlite.mjs'
+import {transportApi} from '../db/transport.mjs'
+import {createTravel} from '../shared/routes.mjs'
+import {atlas} from '../shared/map.mjs'
+import {spyPlan} from '../shared/buildings.mjs'
+
+const start=50000,count='Centre · Count',king='Elk · King'
+const own=(data,key='Centre')=>data.cities.find(c=>c.mine&&c.county===key)
+const challenge={castle:'siege',destination:count,target:1,quantity:15,kind:'cavalry'}
+function setup(){
+  const db=database()
+  for(const [i,p] of ['a','b','c','d'].entries()){
+    db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('Centre',?,?,?,100)").bind(p,i+1,'Fort '+p).run()
+    for(const [kind,n] of [['cavalry',40],['cannons',4],['scouts',1]]){
+      db.prepare("INSERT INTO military_orders VALUES(?,'Centre',?,?,?,100,1,?,'Iron',0,'Grain',0)")
+        .bind(crypto.randomUUID(),i+1,kind,n,100+n).run()
+    }
+  }
+  return async (p,now,body,status=typeof body==='object'?201:200)=>{
+    const req=new Request('https://test.example/'+(typeof body==='string'?'?desk='+encodeURIComponent(body):''),typeof body==='object'?{
+      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:crypto.randomUUID(),county:'Centre',...body})
+    }:{})
+    const res=await transportApi(req,db,p,now,!body?.spy&&!body?.vehicle)
+    const data=await res.json()
+    assert.equal(res.status,status,JSON.stringify([body,data.error]))
+    return data
+  }
+}
+test('Only attacking the actual Count estate awards it. Ownership and bonuses pass on return',async()=>{
+  const api=setup()
+  await api('a',start,{...challenge,target:2},409)
+  for(const prize of ['Elk · Count','Centre · King','Beaver · King'])await api('a',start,{...challenge,prize},409)
+  const hit=await api('a',start,challenge)
+  const end=hit.battle.returned
+  assert.equal(own(hit).bonus,0)
+  assert.equal(hit.cities.find(c=>c.slot===2).breached,0)
+  await api('c',start,challenge,409)
+  const waiting=await api('a',end-1,'Centre')
+  assert.equal(waiting.battles.length,0)
+  assert.equal(waiting.movements[0].homeAt,end)
+  assert.equal(waiting.movements[0].destination,count)
+  assert.equal(waiting.movements[0].prize,undefined)
+  assert.equal((await api('a',end,'Centre')).battles[0].prize,count)
+  const won=await api('a',end)
+  const notices=won.community.world.filter(e=>e.kind==='title')
+  assert.equal(notices.length,1)
+  assert.deepEqual([notices[0].from,notices[0].role,notices[0].county,notices[0].sent],['Centre/1','Count','Centre',end])
+  assert.equal(own(won,count).ruler,'Fort a')
+  assert.equal(own(won,count).castle.hp,100)
+  assert.equal(own(won,count).stock.Fish,10)
+  assert.equal(own(won).bonus,.025)
+  assert.equal(own(won).upkeep.Iron,2)
+  assert.equal(own(won).upkeep.Lumber,2)
+  assert.equal(own(won).upkeep.Grain,4.1)
+  assert.ok((await api('a',end+3600,count)).output.Fish>0)
+  await api('a',end+3600,{county:count,military:'barracks',quantity:1})
+  await api('a',end+5000,{county:count,military:'infantry',quantity:1})
+  await api('a',end+5500,{county:count,garrison:'station',kind:'infantry',quantity:1})
+  await api('b',end+5500,{...challenge,destination:'Centre',target:4,prize:count},409)
+  await api('a',end+5500,challenge,409)
+  const second=await api('c',end+5500,challenge)
+  const next=second.battle.returned
+  const lost=await api('a',next)
+  assert.equal(own(lost).bonus,0)
+  assert.equal(own(lost).upkeep.Iron,4)
+  assert.equal(own(lost,count),undefined)
+  await api('a',next,count,403)
+  assert.equal((await api('a',next,'Centre')).battles[0].outgoing,0)
+  const winner=await api('c',next)
+  const global=(await api('b',next)).community.world
+  assert.deepEqual(global.filter(i=>i.kind==='title').map(i=>i.from),['Centre/1','Centre/3'])
+  assert.equal(global.filter(i=>i.kind==='welcome').length,4)
+  assert.deepEqual(global,winner.community.world)
+  assert.equal(own(winner).bonus,.025)
+  assert.equal(own(winner,count).castle.hp,100)
+  assert.equal(own(winner,count).castle.stationed.infantry,0) // the guard died defending the estate
+  assert.ok(own(winner,count).barracks)
+  assert.equal((await api('c',next+100)).cities.length,5)
+})
+test('King supersedes Count, removes only cannon upkeep, speeds wagon and scout travel, and leaves sea speed alone',async()=>{
+  const api=setup(),net=createTravel(atlas)
+  const t=(await api('a',start,challenge)).battle.returned
+  const march=(await api('a',t,{...challenge,destination:king})).battle
+  const end=march.returned
+  assert.equal(march.arrives-t,60+spyPlan(net,'Centre',king,'cavalry',.025).seconds)
+  assert.equal((await api('a',t,'Centre')).movements[0].destination,king)
+  assert.equal((await api('d',end-1)).community.world.some(i=>i.role==='King'),false)
+  const won=await api('a',end)
+  const throne=(await api('c',end+1)).community.world.filter(i=>i.role==='King')
+  assert.equal(throne.length,1)
+  assert.deepEqual([throne[0].region,throne[0].county,throne[0].sent,throne[0].from],['Central','Elk',end,'Centre/1'])
+  assert.equal(won.cities.filter(c=>c.mine).length,3)
+  for(const name of [king,count,'Centre'])assert.equal(own(won,name).bonus,.05)
+  assert.equal(own(won).upkeep.Iron,0)
+  assert.equal(own(won).upkeep.Lumber,0)
+  assert.equal(own(won).upkeep.Fish,4.1)
+  const send={origin:'Centre',destination:king,recipient:1,vehicle:'wagon',good:'Fish',amount:1}
+  const {trips:[trip]}=await api('a',end,send)
+  const duration=net.route('Centre',king,'wagon',.05).seconds
+  assert.equal(trip.arrival,end+duration)
+  assert.equal(trip.homeAt,end+2*duration)
+  assert.equal((await api('a',trip.arrival,'Centre')).movements[0].homeAt,trip.homeAt)
+  await api('a',trip.homeAt-1,send,409)
+  await api('a',trip.homeAt,send)
+  const {intel}=await api('a',trip.homeAt,{origin:'Centre',destination:king,target:1,spy:'cavalry'})
+  assert.equal(intel.active[0].observed-trip.homeAt,spyPlan(net,'Centre',king,'cavalry',.05).seconds)
+  assert.equal(net.route('Erie','Crawford','caravel',.05).seconds,net.route('Erie','Crawford','caravel').seconds)
+  const takeover=await api('d',trip.homeAt+200,{...challenge,destination:king})
+  assert.equal(own(await api('a',takeover.battle.returned)).bonus,.025)
+})
+test('A detected spy lost to scouts leaves no report or remaining mission. Surviving spies report only on return',async t=>{
+  const api=setup()
+  t.mock.method(Math,'random',()=>0)
+  await api('b',start,{garrison:'station',kind:'scouts',quantity:1})
+  const spy={spy:'cavalry',origin:'Centre',destination:'Centre',target:2}
+  const {intel}=await api('a',start,spy)
+  const end=intel.active[0].returned
+  assert.equal(intel.active[0].wiped,undefined)
+  assert.equal((await api('a',end-1,'Centre')).movements[0].type,'spy')
+  const after=await api('a',end)
+  assert.equal(own(after).troops.cavalry,39)
+  assert.equal(after.intel.reports.length,0)
+  assert.equal((await api('a',end,'Centre')).reports.length,0)
+  assert.equal((await api('a',end,'Centre')).movements.length,0)
+  const next=(await api('a',end,{...spy,target:3})).intel.active[0].returned
+  assert.equal((await api('a',next-1,'Centre')).reports.length,0)
+  assert.equal((await api('a',next,'Centre')).reports.length,1)
+})
+test('An estate changing hands recalls allied guards, cancels open rallies and keeps prior combat reports private',async()=>{
+  const api=setup()
+  const t=(await api('a',start,challenge)).battle.returned
+  const {guild}=await api('a',t,{guild:'create',name:'Mountain'})
+  await api('d',t,{guild:'join',code:guild.code})
+  const order={kind:'cavalry',quantity:1,destination:count,target:1}
+  await api('d',t,{...order,guild:'defend'})
+  await api('d',t,{...order,guild:'rally'},409)
+  const assembly=await api('d',t,{...order,guild:'rally',destination:'Centre',target:3})
+  assert.ok(assembly.guild.orders.find(o=>o.rally))
+  const opponents=await api('c',t,{guild:'create',name:'Valley'})
+  await api('b',t,{guild:'join',code:opponents.guild.code})
+  await api('b',t,{...order,guild:'rally'})
+  const second=await api('c',t+30,challenge)
+  const end=second.battle.returned
+  const gained=await api('c',end)
+  assert.equal(own(gained,count).castle.guests,0)
+  assert.equal(own(await api('b',end)).troops.cavalry,40)
+  assert.equal((await api('c',end,count)).battles.length,0)
+  assert.ok(!(await api('d',end,'Centre')).movements.some(m=>m.type==='defend'))
+  assert.equal(own(await api('d',end+10)).troops.cavalry,38) // one lost defending, one still committed to a rally
+  assert.equal(own(await api('d',end+10)).castle.away,1)
+})
+test('An ordinary city can be breached without ever awarding a title, even if its owner holds that title',async()=>{
+  const api=setup()
+  const raid={...challenge,destination:'Centre',target:2}
+  for(const prize of [count,king])await api('a',start,{...raid,prize},409)
+  const end=(await api('a',start,raid)).battle.returned
+  assert.equal((await api('a',end,'Centre')).battles[0].prize,null)
+  assert.equal(own(await api('a',end)).bonus,0)
+  const held=(await api('c',end,challenge)).battle.returned
+  const other=(await api('a',held,{...raid,target:3})).battle.returned
+  const ruler=await api('c',other)
+  assert.equal(own(ruler).castle.hp,0)
+  assert.equal(own(ruler,count).castle.hp,100)
+  assert.equal(own(ruler).bonus,.025)
+  assert.equal(own(await api('a',other)).bonus,0)
+})
+test('A vacant fortress retains wall damage at that specific holding and sends a report on return',async()=>{
+  const api=setup()
+  const hit=(await api('a',start,{...challenge,quantity:4})).battle
+  const report=(await api('a',hit.returned,'Centre')).battles[0]
+  assert.equal(report.toName,count)
+  assert.equal(report.outgoing,1)
+  assert.equal(report.hp,60)
+  assert.equal(report.prize,null)
+  assert.equal(own(await api('a',hit.returned),count),undefined)
+  const finish=(await api('b',hit.returned,{...challenge,quantity:6})).battle.returned
+  assert.equal(own(await api('b',finish),count).castle.hp,100)
+  assert.equal((await api('b',finish,count)).battles.length,0)
+  assert.equal(own(await api('a',finish)).castle.hp,100)
+})

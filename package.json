@@ -1,0 +1,18 @@
+{
+  "name":"keystone-realm",
+  "version":"1.0.0",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=24"},
+  "scripts":{
+    "build":"node scripts/build.mjs",
+    "start":"node server/node.mjs",
+    "test":"node --test tests/*.test.mjs",
+    "balance":"node scripts/balance.mjs",
+    "preview":"npm run build && wrangler dev --local",
+    "deploy":"npm run build && wrangler deploy",
+    "import-world":"node scripts/import-world.mjs"
+  },
+  "dependencies":{"jose":"6.3.1"},
+  "devDependencies":{"@firebase/app":"0.16.8","@firebase/auth":"1.13.13","esbuild":"0.28.0","wrangler":"4.92.0"}
+}

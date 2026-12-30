@@ -1,0 +1,7 @@
+CREATE TABLE mayor_claims (
+ email_key TEXT PRIMARY KEY NOT NULL,
+ player TEXT NOT NULL UNIQUE,
+ county TEXT NOT NULL,
+ slot INTEGER NOT NULL,
+ founded INTEGER NOT NULL
+);

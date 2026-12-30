@@ -1,0 +1,50 @@
+#fortActions:not([hidden]){display:grid;grid-template-columns:1.35fr 1fr;gap:6px}
+#openGuard{color:var(--gold);border:1px solid #c6ab76;background:#253e43;border-radius:6px;padding:8px 2px;font-weight:750;margin-top:6px}
+#guard{width:min(516px,96vw);font-variant-numeric:tabular-nums}
+.guardHead,.guardStep,.guardTotals,#guardMode,#guardStats{display:flex;align-items:center;gap:10px}
+.guardHead{border-bottom:1px solid var(--line);padding:12px 18px;background:linear-gradient(115deg,#274851,#10242e)}
+.guardHead img{width:62px}
+.guardHead div{min-width:0}
+#guardCity{display:block;color:var(--gold);margin-top:5px;overflow-wrap:anywhere}
+#closeGuard{margin-left:auto;border-radius:50%;padding:0;flex:none;width:36px;height:36px;font-size:1.3rem}
+#guardBody{padding:14px 20px 15px}
+.guardTotals>div{flex:1;text-align:center;color:#bcd0d9;font-size:.8rem}
+.guardTotals>div+div{border-left:1px solid var(--line)}
+.guardTotals b{color:var(--gold);display:block;margin-top:3px;font-size:1.08rem}
+.guardLine,#guardUnits button{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,15%);align-items:center;justify-items:center;gap:3px;width:100%;padding:5px 9px}
+.guardLine span:first-child{justify-self:start;display:flex;align-items:center;gap:9px;text-align:left}
+.guardLabels{margin-top:10px;color:#b7ced6;font-size:.81rem}
+#guardUnits{display:grid;gap:4px}
+#guardUnits button{font-size:.87rem;background:#152f3c;border-color:#7496a455}
+#guardUnits .armyArt{width:33px}
+#guardUnits button[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(100deg,#414637,#223b42)}
+#guardUnits b:nth-child(3){color:#f6d898}
+#guardUnits b:last-child{color:#b1c6cf}
+#guardStats{flex-wrap:wrap;justify-content:space-between;font-size:.79rem;color:#bdd2d9;gap:4px 6px;margin:11px 0 14px}
+#guardStats b{color:#fff1cd;white-space:nowrap}
+#guardStats small{font-size:.81rem;line-height:1.4}
+#guardMode{gap:5px}
+#guardMode button{flex:1;font-size:.84rem;padding:10px 4px}
+#guardMode button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#354544}
+.guardStep{margin:9px 0;gap:7px}
+.guardStep label{font-size:.84rem}
+#guardCount{min-width:0;width:22%;height:41px;text-align:center;border:1px solid #62828d;border-radius:6px;background:#081d28;font-size:1rem}
+.guardStep button{height:41px;padding:5px 11px}
+#guardSend{flex:1}
+#guardSend:not(:disabled){background:linear-gradient(#f4d89b,#dfb774);color:#172a33}
+#guardFeedback,#guardAllies,.guardNote{font-size:.83rem;line-height:1.42;text-align:center;color:#bad0d6;margin:8px 0 0}
+#guardFeedback{color:#f2d496;white-space:pre-wrap;font-weight:650}
+.guardNote{border-top:1px solid #71919d4d;padding-top:9px}
+@media(max-width:500px),(max-height:760px){
+ .guardHead{padding:9px 11px}
+ .guardHead img{width:46px}
+ #guardTitle{font-size:1.37rem}
+ #guardBody{padding:11px 12px}
+ #guardUnits button,.guardLine{padding:4px 5px;grid-template-columns:minmax(0,1fr) repeat(3,14%);font-size:.78rem}
+ #guardUnits .armyArt{width:28px}
+ .guardLine span:first-child{gap:6px}
+ #guardStats{font-size:.75rem}
+ .guardNote,#guardStats small,#guardFeedback{font-size:.77rem}
+ .guardStep button{padding:4px 8px}
+ #siteActions button{padding-inline:9px;min-width:0}
+}

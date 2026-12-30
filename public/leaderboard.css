@@ -1,0 +1,68 @@
+#rankTab{display:flex;height:100%;gap:6px;font-weight:700;padding-inline:12px;font-size:.95rem}
+#rankTab svg{color:var(--gold)}
+#siteRank{margin-left:9px;border:1px solid #dbbf7e70;padding:5px 8px;display:inline-block;background:#394336;color:var(--gold);font-size:.78rem;vertical-align:middle}
+#standings{width:min(640px,96vw)}
+#standings[open]{display:flex;flex-direction:column}
+.rankHead,.rankFoot,#rankIntro>div,#rankOptions{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.rankHead{padding:17px 21px;border-bottom:1px solid var(--line);background:linear-gradient(100deg,#102a35,#10232ed9),url(town-hall.webp) center 49%/cover}
+.rankHead img{width:44px}
+#rankCount{font-weight:600;display:block;color:var(--gold);margin-top:4px}
+#rankClose{margin-left:auto;width:36px;height:36px;border-radius:50%;font-size:1.25rem;padding:0}
+#rankOptions{padding:10px 15px;background:#102531;gap:5px}
+#rankOptions button{flex:1;padding:10px 4px;font-size:.87rem}
+#rankOptions button[aria-pressed=true]{background:linear-gradient(#f9dfa2,#deaf64);color:#192932}
+#rankIntro{padding:10px 20px 15px}
+#rankMetric{margin:0;font:500 1.35rem Source,serif}
+#myRank{color:var(--gold);font-size:.85rem;white-space:nowrap;font-weight:700}
+#rankIntro p,#rankList p{margin:7px 0 0;color:#c2d2d9;line-height:1.5;font-size:.85rem}
+#rankList{min-height:70px;max-height:50dvh;overflow:auto;scrollbar-width:thin;padding:0 14px;font-variant-numeric:tabular-nums}
+.standing{border:1px solid #7392a24f;background:#132d38;border-radius:8px;margin:0 0 6px}
+.standing summary{display:grid;grid-template-columns:51px minmax(0,1fr) auto 14px;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;list-style:none;overflow-wrap:anywhere}
+.standing summary::-webkit-details-marker{display:none}
+.standing summary:after{content:'›';font-size:1.35rem;color:var(--gold);text-align:center}
+.standing[open] summary:after{transform:rotate(90deg)}
+.standing[open],.standing:hover{border-color:var(--gold)}
+.ownRank{background:linear-gradient(95deg,#334440,#213c3c);border-color:#e6c57c8f}
+.standing strong{text-align:right;color:var(--gold)}
+.standing small{display:block;color:#b7cbd2;font-weight:500;font-size:.78rem;margin-top:3px}
+.place{border:1px solid #91aeb755;text-align:center;padding:6px 2px;border-radius:6px;font-weight:800;font-size:.86rem}
+.place1{background:linear-gradient(#ffe6a4,#d8a858);color:#302612}
+.place2{background:#cbdae0;color:#1a3039}
+.place3{background:#d89a70;color:#332015}
+.scoreGrid{display:grid;grid-template-columns:repeat(4,1fr);font-size:.77rem;text-align:center;gap:4px;border-top:1px solid #84a4ac50;padding:12px 4px;color:#c7dbe1}
+.scoreGrid b{display:block;color:#faf0cf;margin:4px 0;font-size:1rem}
+.rankFoot{padding:14px 20px;font-size:.8rem;color:#b9cdd6}
+#rankRefresh{padding:6px 10px;font-size:.81rem;color:var(--gold)}
+.city-button{white-space:nowrap}
+@media(max-width:1220px){.count{display:none}.search{margin-left:auto}}
+@media(max-width:1000px){#home,#guildTab,#mayor,#rankTab{padding-inline:8px;font-size:.84rem}nav{margin-left:14px}.brand{font-size:1.2rem}}
+@media(max-width:900px){#rankTab svg,#guildTab svg,#home svg,#mayor svg{display:none}.search{width:170px}}
+@media(max-width:755px){.search{width:37px;justify-content:center;padding:0}.search input{position:absolute;inset:0;width:100%;cursor:pointer;opacity:0}header .search:focus-within{position:absolute;left:12px;right:12px;width:auto;background:#0c1b24;padding:0 12px}.search:focus-within input{position:static;opacity:1;cursor:text}#results{width:100%}}
+@media(max-width:600px){
+ .brand{font-size:0;gap:0}.brand img{display:block;width:25px}
+ header{padding-inline:9px}
+ nav{flex:1;justify-content:space-evenly;margin-left:3px}
+ #home,#guildTab,#mayor,#rankTab{font-size:clamp(.69rem,3.1vw,.85rem);padding-inline:4px}
+ .rankHead{padding:13px 12px}.rankHead img{width:38px}
+ #rankOptions{padding:9px 8px;gap:4px}
+ #rankOptions button{font-size:clamp(.67rem,3.23vw,.84rem);padding:10px 2px}
+ #rankIntro{padding:10px 13px}
+ #rankMetric{font-size:1.14rem}
+ #rankIntro p,.rankFoot,#myRank{font-size:.76rem}
+ #rankList{padding:0 8px}
+ .standing summary{grid-template-columns:39px minmax(0,1fr) auto 11px;gap:7px;font-size:.9rem;padding:10px 7px}
+ .standing small,.scoreGrid{font-size:.7rem}
+ .scoreGrid b{font-size:.86rem}
+ .rankFoot{padding:11px}
+}
+@media(max-width:355px){.brand{display:none}nav{margin:0}header{padding-inline:4px}#home,#guildTab,#mayor,#rankTab{padding-inline:2px}.search{min-width:30px;width:30px}}
+
+/* Keep both the province action and the city count readable in narrow panels. */
+.cityActions{container-type:inline-size}
+@container (max-width:290px){
+  #cityButton{gap:5px;padding-inline:7px;font-size:.83rem}
+  #cityButton #occupancy{font-size:.73rem}
+}
+@container (max-width:255px){
+  #cityButton svg{display:none}
+}

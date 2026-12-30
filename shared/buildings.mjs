@@ -1,0 +1,230 @@
+export const levelCap=50
+export const townHallName='Town Hall'
+export const goldRate=level=>buildingRate(10,level)
+export const goldFee=level=>level>=levelCap?0:Math.ceil(2*1.15**(level-1))
+export function hallCost(level){
+  if(level>=levelCap)return []
+  return (level>=10?['Clay','Lumber']:['Stone','Lumber']).map((name,i)=>({name,amount:Math.ceil((i?6:8)*1.15**(level-1))}))
+}
+export const facilities=[
+  {name:'Ironworks',materials:['Stone','Coal']},
+  {name:'Sawmill',materials:['Iron','Grain']},
+  {name:'Fishery',materials:['Lumber','Wool']},
+  {name:'Coal mine',materials:['Lumber','Fish']},
+  {name:'Quarry',materials:['Iron','Wool']},
+  {name:'Clay pit',materials:['Stone','Fish']},
+  {name:'Grain farm',materials:['Clay','Coal']},
+  {name:'Sheep farm',materials:['Clay','Grain']},
+]
+export function buildingRate(base,level){
+  return base*1.05**(level-1)
+}
+export function buildingCost(i,level){
+  if(level>=levelCap)return []
+  return facilities[i].materials.map((name,j)=>({name,amount:Math.ceil((j?4:6)*1.15**(level-1))}))
+}
+
+export function upgradeSeconds(level){
+  return Math.ceil(30*1.15**(level-1))
+}
+
+export const workshops={
+  wagon:{name:'Stable',seconds:30,cost:[{name:'Lumber',amount:6},{name:'Iron',amount:3}]},
+  caravel:{name:'Dockyard',seconds:60,cost:[{name:'Lumber',amount:10},{name:'Wool',amount:6}]}
+}
+
+export const barracksPlan={
+  seconds:45,cost:[{name:'Lumber',amount:6},{name:'Stone',amount:6}]
+}
+export const troopTypes={
+  infantry:{
+    name:'Musket Infantry',short:'Infantry',role:'Line defense',
+    strength:'Strong defense and the lowest training cost.',
+    weakness:'Slow march and little scouting ability.',
+    attack:5,defense:9,speed:2,scouting:1,seconds:15,
+    cost:[{name:'Iron',amount:1},{name:'Grain',amount:1}]
+  },
+  cavalry:{
+    name:'Cavalry',short:'Cavalry',role:'Heavy assault',
+    strength:'Highest cavalry attack and a fast march.',
+    weakness:'Needs plenty of grain and time to train.',
+    attack:10,defense:5,speed:8,scouting:3,seconds:45,
+    cost:[{name:'Iron',amount:3},{name:'Grain',amount:5}]
+  },
+  dragoons:{
+    name:'Dragoons',short:'Dragoons',role:'Mounted infantry',
+    strength:'Better defense than Cavalry with a strong attack.',
+    weakness:'Less striking power and speed than Cavalry.',
+    attack:7,defense:7,speed:6,scouting:4,seconds:30,
+    cost:[{name:'Iron',amount:2},{name:'Grain',amount:3}]
+  },
+  scouts:{
+    name:'Light Scout Cavalry',short:'Scouts',role:'Reconnaissance',
+    strength:'Fastest unit and best scouts. Requires no iron.',
+    weakness:'Low attack and defense.',
+    attack:2,defense:2,speed:10,scouting:10,seconds:20,
+    cost:[{name:'Wool',amount:1},{name:'Grain',amount:3}]
+  },
+  cannons:{
+    name:'Cannons',short:'Guns',role:'Siege artillery',
+    strength:'Highest attack. Each cannon also deals up to 8 direct wall damage.',
+    weakness:'Needs two crew and a separate escort per gun on the road. Cannot scout.',
+    attack:16,defense:0,fortDefense:16,speed:1,scouting:0,wall:8,seconds:60,
+    cost:[{name:'Iron',amount:16},{name:'Lumber',amount:10}]
+  },
+  rangers:{
+    name:'Rangers',short:'Rangers',role:'Frontier skirmishers',
+    strength:'Strong attack and scouting. Training costs no grain.',
+    weakness:'Light defenses and slower than mounted troops.',
+    attack:8,defense:4,speed:5,scouting:8,seconds:35,
+    cost:[{name:'Iron',amount:2},{name:'Wool',amount:2}]
+  }
+}
+export const warships={
+  frigate:{name:'Frigate',attack:52,defense:0,fortDefense:40,speed:7,wall:10,scouting:0,seconds:900,gold:180,iron:80,lumber:120},
+  lineShip:{name:'Ship of the Line',attack:105,defense:0,fortDefense:95,speed:3,wall:30,scouting:0,seconds:1800,gold:420,iron:180,lumber:230}
+}
+export const combatTypes={...troopTypes,...warships}
+export const isShip=k=>Object.hasOwn(warships,k)
+export const shipLimit=level=>1+Math.floor(level/5)
+export const freeSlots=(fort,k)=>isShip(k)?fort.shipFree:fort.free
+export const berthCost=kind=>['Gold','Iron','Lumber'].map(name=>({name,amount:warships[kind][name.toLowerCase()]}))
+// Hourly supply demand is based on completed units, including those away.
+export function unitUpkeep(kind,count=1,discount=0){
+  const guns=count*(1-discount)
+  return kind==='cannons'?{Iron:guns,Lumber:guns}:{Fish:count/10,Grain:count/10}
+}
+export function supplyWarning(city,kind){
+  if(!city||!kind||isShip(kind))return ''
+  // Cannons also require food for their field escorts.
+  const goods=kind==='cannons'?['Iron','Lumber','Fish','Grain']:['Fish','Grain']
+  const missing=goods.filter(g=>city.upkeep[g]>city.rates[g]&&city.stock[g]===0)
+  return missing.length?'Resupply '+missing.join(' and ')+' or raise production to send this force.':''
+}
+export function militaryPrice(plan,quantity){
+  return plan.cost.map(({name,amount})=>({name,amount:amount*quantity}))
+}
+
+// Scouts use the same roads and inland bonus as freight. Nearby city slots
+// in one county have a short local ride instead of a zero-length route.
+export function spyPlan(travel,origin,destination,kind,landBonus=0){
+  if(typeof kind!=='string'||!Object.hasOwn(combatTypes,kind))return null
+  if(isShip(kind)){
+    if(!travel.isCoastal(origin)||!travel.isCoastal(destination))return null
+    const sea=origin.split(' · ')[0]===destination.split(' · ')[0]?{length:40}:travel.route(origin,destination,'caravel')
+    return sea?{seconds:Math.max(5,Math.ceil(sea.length/(warships[kind].speed*1.1))),scouting:0}:null
+  }
+  const road=origin===destination?{length:40,boost:!travel.isCoastal(origin)}:travel.route(origin,destination,'wagon')
+  if(!road)return null
+  const {speed,scouting}=troopTypes[kind]
+  const seconds=Math.max(5,Math.ceil(road.length/(speed*(road.boost?1.1:1)*(1+landBonus))))
+  return {seconds,risk:55-5*scouting,scouting}
+}
+
+export function storageCapacity(level){
+  return Math.round(250*1.15**(level-1))
+}
+export function storehouseCost(level){
+  if(level>=levelCap)return []
+  return ['Lumber','Stone'].map((name,i)=>({name,amount:Math.ceil((i?6:8)*1.15**(level-1))}))
+}
+
+export const castleName='Star Castle'
+export const garrisonLimit=level=>25*level
+export const wallStrength=level=>100+50*(level-1)
+export function castleCost(level){
+  if(level>=levelCap)return []
+  return (level>=10?['Stone','Coal']:['Stone','Lumber']).map((name,i)=>({name,amount:Math.ceil((i?6:10)*1.15**(level-1))}))
+}
+export function repairCost(castle){
+  const missing=castle.maxHp-castle.hp
+  return [{name:'Stone',amount:Math.ceil(missing/20)},{name:'Lumber',amount:Math.ceil(missing/40)}]
+}
+export function fortStats(kind){
+  const unit=combatTypes[kind]
+  return {attack:0,defense:unit.fortDefense??unit.defense}
+}
+export function escortReady(troops,kind,quantity){
+  return typeof kind==='string'&&Object.hasOwn(troopTypes,kind)&&kind!=='cannons'&&troops[kind]>=quantity
+}
+export function fieldPower(kind,escort){
+  return combatTypes[kind].attack+(escort?troopTypes[escort].attack:0)
+}
+export function garrisonDefense(troops,intact){
+  const base=Object.entries(troops).reduce((v,[kind,n])=>v+n*fortStats(kind).defense,0)
+  return {base,multiplier:intact?2:1,defense:intact?2*base:base}
+}
+
+export function siegePower(contingents,defense,hp,level=1){
+  const attack=contingents.reduce((n,d)=>n+fieldPower(d.kind,d.escort)*d.quantity,0)
+  const artillery=contingents.reduce((n,d)=>n+(combatTypes[d.kind].wall||0)*d.quantity,0)
+  // Resolve the whole rally together. An outmatched force can soften the
+  // fort with guns, but the defending line must fall to open the breach.
+  if(attack<=defense){
+    const limit=defense?Math.floor(wallStrength(level)*.7*attack/defense):0
+    return {attack,damage:Math.max(0,Math.min(hp-1,artillery,limit))}
+  }
+  // Heavy masonry resists assault without artillery. Weight the penalty by
+  // attack share so adding a single gun cannot bypass it for an entire rally.
+  const light=contingents.reduce((n,d)=>n+(combatTypes[d.kind].wall?0:fieldPower(d.kind)*d.quantity),0)
+  const resistance=Math.min(.5,Math.max(0,level-5)*.025)
+  const assault=Math.floor((attack-defense)*(1-resistance*light/attack)+1e-9)
+  return {attack,damage:Math.min(hp,assault+artillery)}
+}
+
+// Safe storage is measured in whole units per resource, even when nearly empty.
+export const safeCapacity=cap=>Math.ceil(cap/10)
+export const carryPerUnit={infantry:2,cavalry:4,dragoons:4,scouts:1,rangers:2,cannons:0,frigate:20,lineShip:40}
+export const armyCapacity=units=>units.reduce((n,u)=>n+u.quantity*(carryPerUnit[u.kind]+(u.escort?carryPerUnit[u.escort]:0)),0)
+
+export function lookout(city){
+  let sight=0
+  for(const [k,u] of Object.entries(troopTypes)){
+    if(city.troops[k]>0)sight=Math.max(sight,u.scouting)
+  }
+  return sight
+}
+export function convoyPower(kind,role){
+  const u=combatTypes[kind]
+  if(role==='raid')return u.attack
+  return isShip(kind)?u.fortDefense:kind==='dragoons'?2*u.defense:u.defense
+}
+export const convoyUnit=(k,vehicle)=>Object.hasOwn(combatTypes,k)&&k!=='cannons'&&isShip(k)===(vehicle==='caravel')
+
+// The last approach to the destination is the interception point.
+// Merchants can send guards with the convoy or meet it at their own gates.
+export function convoyMarch(net,city,s,k){
+  if(!convoyUnit(k,s.vehicle))return null
+  if(s.role==='escort'&&(city.county===s.origin||city.county===s.destination))return 0
+  return spyPlan(net,city.county,s.destination,k,city.bonus)?.seconds??null
+}
+export function raidCapacity(city,s,net){
+  const v=s.vehicle,g=s.good
+  return Math.max(0,Math.min(Math.floor(s.amount/2),city.availableFleet[v]*net.vehicles[v].capacity,
+    city.storehouse.capacity-city.stock[g]-city.reserved[g]))
+}
+
+export const watchName='Watchtower'
+export const siegeSetup=60
+export const watchCost=level=>level>=levelCap?[]:(level>=10?['Iron','Clay']:['Lumber','Stone']).map((name,i)=>({name,amount:Math.ceil((i?5:7)*1.15**(level-1))}))
+export const warningSeconds=(level,skill=0)=>25+5*(level-1)+skill*4
+export const watchSkill=city=>Math.max(lookout(city),...Object.keys(troopTypes).map(k=>city.castle.stationed[k]?troopTypes[k].scouting:0))
+export const intelligenceTier=(level,skill)=>Math.min(3,Math.floor(((level-1)+skill*2)/8))
+export const watchDetails=['Approach and arrival time','Estimated force size','Unit types and estimated strength','Exact force and attack']
+
+// Civilian assignments and research belong to a holding, including estates.
+export const populationLimit=level=>120+50*(level-1)
+export const crewSize=k=>k==='cannons'?2:k==='lineShip'?10:k==='frigate'?5:1
+export const researchFields={
+  Agriculture:'Fish and Grain production +5% per rank',
+  Industry:'Other goods production +5% per rank',
+  Commerce:'Town Hall Gold income +5% per rank',
+  Military:'Troop training time −5% per rank',
+  Naval:'Warship construction time −5% per rank'
+}
+export const researchPrice=rank=>({gold:Math.ceil(5*1.8**rank),seconds:Math.ceil(60*1.5**rank)})
+export const researchLimit=level=>Math.min(25,5+Math.floor((level-1)/2))
+export const carePercent=level=>24+level
+export const hospitalCost=level=>level>=levelCap?[]:(level>=10?['Wool','Fish']:['Lumber','Stone']).map((name,i)=>({name,amount:Math.ceil((i?4:6)*1.15**(level-1))}))
+export const productionFactor=(good,civic)=>civic?1+.02*civic.workers[good]+.05*civic.research[['Grain','Fish'].includes(good)?'Agriculture':'Industry']:1
+export const buildDuration=(k,city)=>Math.round(combatTypes[k].seconds*(1-.05*(city?.civic?.research[isShip(k)?'Naval':'Military']||0)))

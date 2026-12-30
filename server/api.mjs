@@ -1,0 +1,36 @@
+import {citiesApi} from '../db/cities.mjs'
+import {profileApi,canPlay} from '../db/profile.mjs'
+import {transportApi} from '../db/transport.mjs'
+import {projectSettings,verifyIdentity,enroll,linkedPlayer} from '../db/identity.mjs'
+
+const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
+const fail=(error,status)=>reply({error},status)
+const endpoints=['/api/account','/api/profile','/api/cities','/api/transport','/api/town-hall']
+export async function api(request,env){
+  const url=new URL(request.url),path=url.pathname
+  if(!endpoints.includes(path))return fail('Not found.',404)
+  const write=request.method==='POST'
+  if(!write&&(request.method!=='GET'||path==='/api/town-hall'))return fail('Unsupported request.',405)
+  if(write){
+    if(request.headers.get('sec-fetch-site')==='cross-site'||
+      (request.headers.has('origin')&&request.headers.get('origin')!==url.origin)||
+      request.headers.get('content-type')?.split(';')[0].trim()!=='application/json')
+      return fail('Invalid request.',403)
+    if(Number(request.headers.get('content-length'))>100000)return fail('Request too large.',413)
+  }
+  const config=projectSettings(env)
+  if(path==='/api/account'&&!write)return reply({config})
+  if(!config||!env.DB)return fail('Accounts are not configured.',503)
+  const identity=await verifyIdentity(request.headers.get('X-Keystone-Token'),config.projectId).catch(()=>null)
+  if(!identity)return fail('Log in with a verified email to play.',401)
+  if(path==='/api/account'){
+    const player=await enroll(env.DB,identity)
+    return player?reply({ok:true}):fail('This holding could not be linked. Contact the game owner.',409)
+  }
+  const player=await linkedPlayer(env.DB,identity.subject)
+  if(!player)return fail('Please log in again.',401)
+  if(path==='/api/profile')return profileApi(request,env.DB,player)
+  if(write&&!await canPlay(env.DB,player))return reply({error:'Choose a player name to join Keystone.',needsProfile:true},403)
+  if(path==='/api/cities')return citiesApi(request,env.DB,player)
+  return transportApi(request,env.DB,player,undefined,path==='/api/town-hall')
+}

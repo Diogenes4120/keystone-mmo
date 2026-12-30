@@ -1,0 +1,1 @@
+ALTER TABLE `cities` ADD `yields_since` integer;

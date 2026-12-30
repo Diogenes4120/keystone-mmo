@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1b24">
+<title>Keystone · Pennsylvania Strategy Game</title>
+<meta name="description" content="Build your city, trade by wagon or ship and lead a guild across 67 Pennsylvania counties in Keystone, a persistent multiplayer strategy game.">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="fonts/caps.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="crest.svg">
+<link rel="stylesheet" href="town-hall.css?v=19">
+<link rel="stylesheet" href="barracks.css?v=15">
+<link rel="stylesheet" href="spy.css?v=22">
+<link rel="stylesheet" href="holdings.css?v=17">
+<link rel="stylesheet" href="garrison.css">
+<link rel="stylesheet" href="leaderboard.css">
+<link rel="stylesheet" href="market.css?v=22">
+<link rel="stylesheet" href="council.css?v=23">
+<link rel="stylesheet" href="world.css?v=24">
+<link rel="stylesheet" href="profile.css?v=26">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="house" viewBox="0 0 24 24"><path d="M2 11 12 2l10 9m-17-2v12h5v-7h4v7h5V9"/></symbol>
+<symbol id="mapicon" viewBox="0 0 24 24"><path d="M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></symbol>
+<symbol id="glass" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16m-8 8V4"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+<symbol id="fit" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><circle cx="12" cy="12" r="3.5"/></symbol>
+</svg>
+<header>
+<div class="brand"><img src="crest.svg" alt="">Keystone</div>
+<nav><button id="home" aria-current="page"><svg><use href="#house"/></svg>Home</button><button id="mayor" aria-haspopup="dialog" aria-label="Mayor’s Desk"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 5l9 8 9-8M3 20l7-9m4 0 7 9"/></svg><span>Mayor’s Desk</span></button><button id="marketTab" aria-haspopup="dialog" aria-label="Marketplace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M9 4l-1 6m7-6 1 6"/></svg>Market</button><button id="guildTab"  aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v10q-1 5-8 9-7-4-8-9Z M12 4v17 M5 10h14"/></svg>Guild</button><button id="rankTab" aria-haspopup="dialog" aria-label="Leaderboard"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v5c0 9-10 9-10 0Zm0 2H3q0 7 6 7m8-7h4q0 7-6 7m-3 3v5m-5 1h10"/></svg><span>Leaderboard</span><span>Ranks</span></button><button id="worldTab" aria-haspopup="dialog" aria-label="World Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M7 9h10m-10 4h6"/></svg><span>World </span>Chat<i hidden></i></button></nav>
+<div class="count"><svg><use href="#mapicon"/></svg>67 Provinces</div>
+<div class="search">
+<svg><use href="#glass"/></svg><input id="search" type="search" placeholder="Find a province" autocomplete="off" spellcheck="false" role="combobox" aria-controls="results" aria-expanded="false" aria-label="Find a province" aria-autocomplete="list">
+<kbd>/</kbd><div id="results" role="listbox" aria-label="Provinces" hidden></div>
+</div>
+<button id="profileTab" aria-haspopup="dialog" aria-label="Player profile" title="Player profile"><img src="crest.svg" alt=""><span>Profile</span></button>
+</header>
+<main id="screen">
+<div id="sea" aria-hidden="true"></div>
+<div id="stage" aria-label="Pennsylvania province map">
+<svg id="map" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="67 provinces. Select a province to highlight it, then choose View province."></svg>
+<div id="label" aria-hidden="true"></div>
+<div id="hover" hidden></div>
+</div>
+<svg id="rose" viewBox="-94 -94 188 188" role="img" aria-label="Compass. North is up, east is right, south is down, west is left."></svg>
+<section class="detail" aria-label="Selected province" aria-live="polite">
+<div class="landscape" aria-hidden="true"></div>
+<div class="info">
+<div class="heading">
+<div><div class="region"><svg><use href="#pin"/></svg><span id="region"></span></div>
+<h1><button id="name" aria-haspopup="dialog" title="View county holdings"></button></h1></div>
+<div class="switch"><button id="prev" aria-label="Previous province" title="Previous province"><svg><use href="#next"/></svg></button><button id="nextBtn" aria-label="Next province" title="Next province"><svg><use href="#next"/></svg></button></div>
+</div>
+<div class="cityActions">
+<button id="cityButton" class="city-button" aria-haspopup="dialog">
+<svg aria-hidden="true"><use id="cityIcon" href="#mapicon"/></svg><span id="cityAction">View province</span><span id="occupancy"></span>
+</button>
+<button id="spyButton" aria-haspopup="dialog" title="Spy missions and reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>Spy</button>
+</div>
+<div class="cityTools">
+<button id="openHall" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 12 16 3l14 9H2Zm1 3h26M4 26h24M2 29h28M6 15v11m6-11v11m8-11v11m6-11v11"/><circle cx="16" cy="9" r="1.3"/></svg><span>City Center<small id="mapGold" hidden></small></span></button>
+<button id="transport" aria-haspopup="dialog"><img id="transportIcon" src="wagon.webp" alt=""><span><b>Transport</b><span id="speedBonus"></span></span></button>
+</div>
+<div class="rule"><i></i></div>
+<div class="sub"><h2>Resources</h2><span id="rateTitle">Per hour</span></div>
+<div id="rates"></div>
+</div>
+</section>
+<div class="tools" aria-label="Map controls">
+<div><button id="zoomIn" aria-label="Zoom in" title="Zoom in"><svg><use href="#plus"/></svg></button><button id="zoomOut" aria-label="Zoom out" title="Zoom out"><svg><use href="#minus"/></svg></button></div>
+<button id="reset" aria-label="Fit map" title="Fit map"><svg><use href="#fit"/></svg></button>
+</div>
+<div class="legend" aria-label="Regional specialties">
+<div><i></i><span>Western</span><b>Iron</b></div>
+<div><i></i><span>Central</span><b>Lumber</b></div>
+<div><i></i><span>Eastern</span><b>Fish</b></div>
+</div>
+</main>
+<dialog id="countyMap" aria-labelledby="countyTitle" class="gameDialog">
+<div class="countyBar">
+<button id="mapBack">‹ Map</button>
+<div><h2 id="countyTitle"></h2><small id="countyMeta"></small></div>
+<button id="mapGuild">Guild</button>
+</div>
+<div id="country">
+<canvas id="landArt" aria-hidden="true"></canvas>
+<div id="exits"></div><div id="holdings"></div>
+</div>
+<div class="countyFoot"><div><b id="siteTitle"></b><button id="siteRank" hidden></button><small id="siteNote"></small></div><div id="siteActions"></div></div>
+</dialog>
+<dialog id="yieldSheet" class="gameDialog" aria-labelledby="yieldTitle">
+<div class="countyBar"><div><h2 id="yieldTitle"></h2><small id="yieldMeta"></small></div><button id="closeYields" aria-label="Close county yields">×</button></div>
+<div class="yieldHead"><span>Resource</span><span>Local</span><span>Region</span><span>Per hour</span></div>
+<div id="yieldLines"></div>
+<p>Each resource starts at 10 per hour. County variation applies first, then the regional bonus. These rates exclude upgrades and army upkeep.</p>
+</dialog>
+<dialog id="standings" class="gameDialog" aria-labelledby="rankTitle">
+<div class="rankHead"><img src="crest.svg" alt=""><div><h2 id="rankTitle">Leaderboard</h2><small id="rankCount"></small></div><button id="rankClose" aria-label="Close leaderboard">×</button></div>
+<div id="rankOptions" aria-label="Leaderboard category">
+<button data-sort="world">World</button><button data-sort="economy">Economy</button><button data-sort="army">Army</button><button data-sort="trade">Trade</button><button data-sort="battles">Battles</button>
+</div>
+<div id="rankIntro"><div><h3 id="rankMetric"></h3><span id="myRank"></span></div><p id="rankRule"></p></div>
+<div id="rankList"></div>
+<div class="rankFoot"><span>Players are identified by their first city.</span><button id="rankRefresh">Refresh</button></div>
+</dialog>
+<dialog id="guild" aria-labelledby="guildTitle" class="gameDialog">
+<div class="guildBar"><img src="crest.svg" alt=""><h2 id="guildTitle">Guild</h2><button id="closeGuild" aria-label="Close guild">×</button></div>
+<div id="guildBody">
+<div id="membership">
+<p>Team up to defend allied cities and lead joint sieges. Each player can belong to one guild.</p>
+<form id="createGuild"><label>Guild name<input id="guildName" placeholder="Name your guild" required maxlength="32"></label><button>Create guild</button></form>
+<form id="joinGuild"><label>Invitation code<input id="guildCode" placeholder="Enter a code" required maxlength="20" autocomplete="off"></label><button>Join guild</button></form>
+</div>
+<div id="company" hidden>
+<div class="civLinks"><button data-office="bank" id="bankOpen">Guild treasury</button><button data-office="chat">Guild chat</button></div>
+<div class="guildInfo"><span id="members"></span><button id="shareCode" title="Copy invitation code"></button></div>
+<p>Share this code with players who have access to the game.</p>
+<div id="guildTargets"><button id="defendMode">Defend</button><button id="rallyMode">Rally</button></div>
+<form id="guildForm">
+<label>From<select id="guildFrom"></select></label>
+<label id="guildDestLabel"><span>Target</span><select id="guildTo"></select></label>
+<div class="troopFields"><label>Ready troops<select id="guildType"></select></label>
+<label>Quantity<input id="guildCount" min="1" type="number" value="1" required inputmode="numeric"></label></div>
+<label id="guildCover" hidden>Escort · one per cannon<select id="guildEscort"></select></label>
+<p id="orderSummary"></p><button id="sendParty"></button>
+</form>
+</div>
+<div id="guildResult" role="status"></div>
+<section id="guildBoard" hidden>
+<div class="guildInfo"><h3>Active orders</h3><button id="syncGuild">Refresh</button></div>
+<div id="guildOrders"></div>
+<h3>Member cities</h3><div id="guildRoster"></div>
+<button id="leaveGuild">Leave guild</button>
+</section>
+</div></dialog>
+<dialog id="cityDialog" aria-labelledby="cityTitle">
+<form id="cityForm">
+<div class="cityHead"><h2 id="cityTitle">Build city</h2><button type="button" id="dismissCity" aria-label="Close">×</button></div>
+<p id="cityLocation"></p>
+<div id="cityFields">
+<label for="cityName">City name</label>
+<input id="cityName" autocomplete="off" maxlength="32" required placeholder="Enter a city name" autofocus>
+</div>
+<div id="cityError" role="alert"></div>
+<button type="submit" id="foundCity">Build city</button>
+</form>
+</dialog>
+<dialog id="desk" aria-labelledby="deskTitle">
+<div class="spyBanner"><h2 id="deskTitle">Mayor’s Desk</h2><button id="deskClose" aria-label="Close Mayor’s Desk">×</button></div>
+<div class="civLinks"><button data-office="letters" id="lettersOpen">Messages</button><button data-office="pacts" id="pactsOpen">Diplomacy</button></div>
+<div id="siegeWarnings" aria-live="polite" hidden></div>
+<div class="deskTools">
+<select id="deskCity" aria-label="City"></select>
+<div class="deskDate"><button id="dayBack" aria-label="Previous day">‹</button><input type="date" id="deskDay" aria-label="Report date"><button id="dayNext" aria-label="Next day">›</button></div>
+</div>
+<div id="deskTabs" aria-label="Report type">
+<button aria-pressed="true">Production</button><button>Trade</button><button>Spies</button><button>Battles</button><button>Marches</button>
+</div>
+<div class="spyBody" id="deskContent"></div>
+</dialog>
+<dialog id="spyDialog" aria-labelledby="spyTitle">
+<div class="spyBanner"><h2 id="spyTitle">Espionage</h2><button id="spyClose" aria-label="Close espionage">×</button></div>
+<div class="spyTabs"><b>Send a spy</b><button id="spyHistoryTab">Mayor’s Desk · Spy reports ›</button></div>
+<div class="spyBody">
+<div id="spyOutgoing"></div>
+<form id="spyForm">
+<label for="spyFrom">Home city</label><select id="spyFrom"></select>
+<label for="spyTo">Target city</label><select id="spyTo"></select>
+<label for="spyUnit">Send one soldier</label><select id="spyUnit"></select>
+<div id="spyPreview"></div>
+<button id="spyLaunch" type="submit">Send spy</button>
+</form>
+
+<p id="spyFeedback" role="status"></p>
+</div>
+</dialog>
+<dialog id="shipping" aria-labelledby="shippingTitle">
+<div class="cityHead"><h2 id="shippingTitle">Transport goods</h2><button id="closeShipping" aria-label="Close transport">×</button></div>
+<p id="portTitle"></p>
+<div id="vehicles">
+<button id="wagon" type="button"><img src="wagon.webp" alt=""><span>Wagon<small>25 units</small></span></button>
+<button id="caravel" type="button"><img src="caravel.webp" alt=""><span>Caravel<small>100 units</small></span></button>
+</div>
+<p id="terrain"></p>
+<p id="shipPrompt"></p>
+<button id="buildFirst" hidden>Build city</button>
+<form id="cargo" hidden>
+<label for="destination">Destination city</label>
+<select id="destination"></select>
+<div class="cargoGrid">
+<label>Goods in stock<select id="goods"></select></label>
+<label>Quantity<input type="number" min="1" value="1" step="1" required inputmode="numeric" id="quantity"></label>
+</div>
+<div id="summary"><span id="loadLimit"></span><b id="duration"></b></div>
+<button id="dispatch" type="submit">Send wagon</button>
+</form>
+<div id="shipMessage" role="status"></div><button id="manageConvoys">Raid or escort convoys ›</button>
+<div id="shipments"></div>
+</dialog>
+<dialog id="hall" aria-labelledby="hallHeading">
+<div class="hallBanner">
+<h2 id="hallHeading">City Center</h2>
+<p id="hallLocation"></p>
+<div id="goldBalance" hidden><i class="coin" aria-hidden="true"></i><b></b><span></span></div>
+<button id="closeHall" aria-label="Close City Center">×</button>
+</div>
+<div class="hallBody">
+<section class="buildingsPane">
+<div id="hallPreview"></div>
+<div class="hallSub"><h3>Treasury</h3><span>+5% gold per level</span></div>
+<div id="treasuryList"></div>
+<div id="civicList" hidden>
+<div class="hallSub"><h3>City services</h3></div>
+<button data-office="workers"><i></i><span><b>Population</b><small id="civFree"></small></span></button>
+<button data-office="academy"><i></i><span><b>Research Academy</b><small id="civRank"></small></span></button>
+<button data-office="hospital"><i></i><span><b>Hospital</b><small id="civBeds"></small></span></button>
+<button id="shieldOpen" data-office="pacts" hidden></button></div>
+<div class="hallSub"><h3>Storage</h3><span>+15% per level</span></div>
+<div id="storageList"></div>
+<div class="hallSub"><h3>Military</h3><span>Garrison &amp; early warning</span></div>
+<div id="castleList"></div>
+<div id="watchList"></div>
+<div class="facility" id="barracksRow">
+<button class="inspect" id="openBarracks"><span class="armyArt" aria-hidden="true"></span><span class="bInfo"><b class="bName">Barracks</b><span class="bLevel" id="barracksLevel"></span></span></button>
+<button class="quick" id="barracksAction"></button>
+</div>
+<div class="hallSub"><h3>Vehicle workshops</h3></div>
+<div id="yardList"></div>
+<div id="navalSection" hidden><div class="hallSub"><h3>Naval dockyard</h3><span>Warships</span></div>
+<div id="navalList"></div></div>
+<div class="hallSub"><h3>Production buildings</h3><span>+5% per level</span></div>
+<div id="buildingList"></div>
+<div id="hallNotice" role="status"></div>
+</section>
+<section id="buildingPanel" aria-label="Building details">
+<button id="hallBack">‹ City Center</button>
+<div id="buildingArt" class="buildingArt" aria-hidden="true"></div>
+<h3 id="buildingTitle"></h3>
+<div id="buildingLevel"></div>
+<div id="outputLine"></div>
+<div id="castleStats" hidden>
+<div class="wallLine"><b id="wallState"></b><span id="wallHealth"></span></div>
+<div class="wallBar"><i id="wallFill"></i></div>
+<div class="wallLine"><span>Garrison defense</span><b id="wallBonus"></b></div>
+<div id="wallRoster"></div>
+<button id="repairCastle" hidden></button>
+<div id="fortActions"><button id="openGuard">Manage garrison ›</button><button id="openSiege">Siege city ›</button></div>
+</div>
+<div id="bins" hidden></div>
+<div id="construction"></div>
+<button id="upgradeButton"></button>
+<div role="status" id="hallFeedback"></div>
+</section>
+</div>
+<section id="army" hidden aria-label="Recruitment">
+<div class="armyNav">
+<button id="armyBack">‹ City Center</button>
+<span id="armyTotal"></span>
+</div>
+<div class="armyBody">
+<div class="roster">
+<div class="hallSub"><h3>Troop types</h3><span>Field reserve</span></div>
+<div id="troopList"></div>
+</div>
+<section id="unitPanel">
+<div class="unitHeading">
+<span class="armyArt" id="soldier" aria-hidden="true"></span>
+<div><h3 id="unitName"></h3><div id="unitRole"></div><div id="unitOwned"></div></div>
+</div>
+<div id="ratings"></div>
+<div id="tradeoffs"><div><b>Strength</b> <span id="strength"></span></div><div><b>Weakness</b> <span id="weakness"></span></div></div>
+<form id="trainingForm">
+<div class="batch" id="batch">
+<label for="recruits">Quantity</label>
+<div class="stepper">
+<button type="button" id="less" aria-label="Train fewer">−</button>
+<input type="number" inputmode="numeric" min="1" max="100" value="1" required id="recruits">
+<button type="button" id="more" aria-label="Train more">+</button>
+</div>
+<button type="button" id="maxTroops">Max</button>
+</div>
+<div id="unitCost"></div>
+<div id="supplyQuote" aria-live="polite"></div>
+<button type="submit" id="train"></button>
+<div id="armyStatus" role="status"></div>
+</form>
+</section>
+</div>
+</section>
+</dialog>
+<dialog id="guard" class="gameDialog" aria-labelledby="guardTitle">
+<div class="guardHead"><img src="star-castle.webp" alt=""><div><h2 id="guardTitle">Star Castle garrison</h2><small id="guardCity"></small></div><button id="closeGuard" aria-label="Close garrison">×</button></div>
+<div id="guardBody">
+<div class="guardTotals">
+<div>Garrison<b id="guardSlots"></b></div><div>Wall bonus<b id="guardBoost"></b></div><div>Defense<b id="guardPower"></b></div>
+</div>
+<div id="guardBerths" hidden></div>
+<p id="guardAllies" hidden></p>
+<div class="guardLine guardLabels"><span>My troops</span><span>Field</span><span>Fort</span><span>Away</span></div>
+<div id="guardUnits"></div>
+<div id="guardStats"></div>
+<form id="transfer">
+<div id="guardMode"><button type="button" id="toFort">Station in fort</button><button type="button" id="toField">Withdraw to field</button></div>
+<div class="guardStep"><label for="guardCount">Quantity</label><input type="number" min="1" required inputmode="numeric" id="guardCount" value="1"><button id="guardMax" type="button">Max</button><button id="guardSend">Station</button></div>
+<div role="status" id="guardFeedback"></div>
+</form>
+<p class="guardNote">Only stationed troops defend. Recruits and returning troops wait in the field until you assign them.</p>
+</div>
+</dialog>
+<dialog id="siege" aria-labelledby="siegeTitle">
+<button id="closeSiege" aria-label="Close siege">×</button>
+<h2 id="siegeTitle">Star Castle</h2>
+<p id="titleRules" hidden></p>
+<form id="battleForm">
+<label>Your city<select id="siegeHome"></select></label>
+<label>Target holding<select id="siegeTarget"></select></label>
+<div id="siegeOrder">
+<label>Troops<select id="siegeUnit"></select></label>
+<label>Quantity<input id="siegeQty" type="number" min="1" value="1" inputmode="numeric" required></label>
+</div>
+<label id="siegeCover" hidden>Escort · one per cannon<select id="siegeEscort"></select></label>
+<label id="lootLabel" hidden>Loot priority<select id="lootGood"></select></label>
+<p id="battleRule"></p>
+<button id="battleGo">Send troops</button>
+<p id="battleResult" role="status"></p>
+</form>
+</dialog>
+<dialog id="market" class="gameDialog" aria-labelledby="marketTitle">
+<div class="marketHead"><h2 id="marketTitle">Marketplace</h2><p>Trade goods for gold</p><button id="closeMarket" aria-label="Close marketplace">×</button></div>
+<div class="marketBody">
+<div class="tradeTop"><label>Trading city<select id="tradeCity"></select></label><button id="reloadMarket" aria-label="Refresh offers">Refresh</button></div>
+<div id="tradeStock"></div>
+<div class="civLinks"><button data-office="history">Trade history &amp; profits ›</button></div>
+<div id="marketTabs"><button id="browseLots">Buy goods</button><button id="sellLots">Post offer</button><button id="myLots">My offers</button><button id="tradeRoutes">Routes</button></div>
+<p id="marketFeedback" role="status"></p>
+<div id="lotFilter"><label>Good<select id="filterGood"><option value="">All goods</option></select></label><span id="lotCount"></span></div>
+<div id="lots"></div>
+<form id="offerForm" hidden>
+<label>Good<select id="offerGood"></select></label>
+<label>Transport<select id="offerVehicle"><option value="wagon">Wagon · 25 units</option><option value="caravel">Caravel · 100 units</option></select></label>
+<label>Quantity<input id="offerQty" type="number" inputmode="numeric" min="1" max="1000000" value="1" required></label>
+<label>Total price in Gold<input id="offerPrice" type="number" inputmode="numeric" min="1" max="1000000" value="1" required></label>
+<p id="offerQuote"></p><button class="goldBtn" id="postOffer">Post offer</button>
+</form>
+<section id="routeBoard" aria-label="Convoy routes" hidden></section>
+<p class="marketNote" id="marketRule"></p>
+</div></dialog>
+<div id="realmAlert" popover="manual" role="status" aria-live="polite" hidden><img src="crest.svg" alt=""><div><b></b><span></span></div></div>
+<dialog id="playerDialog" aria-labelledby="playerTitle" class="gameDialog">
+<div class="playerBanner"><div><small id="playerKicker">Keystone</small><h2 id="playerTitle">Player profile</h2></div>
+<button id="playerClose" aria-label="Close profile">×</button></div>
+<div id="playerBody">
+<div id="playerWelcome" hidden>
+<div id="accountTabs"><button id="signupMode" aria-pressed="true">Sign up</button><button id="loginMode" aria-pressed="false">Log in</button></div>
+<p id="accountIntro"></p>
+<form id="emailForm" method="post" action="/api/account">
+<label for="accountEmail">Email address</label>
+<input id="accountEmail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="you@example.com">
+<div id="accountSecret">
+<label for="accountPassword">Password</label>
+<input id="accountPassword" type="password" minlength="8" maxlength="4096" autocomplete="new-password" required placeholder="At least 8 characters">
+</div>
+<button type="submit" id="accountSubmit" class="mainAction">Create account</button>
+</form>
+<button id="resetMode" class="accountLink" hidden>Forgot password?</button>
+<div id="verificationStep" hidden>
+<button id="checkEmail" class="mainAction">I verified my email</button>
+<button id="resendEmail" class="quietAction">Resend verification email</button>
+</div>
+<button id="backToLogin" class="accountLink" hidden>Back to login</button>
+<small id="emailNote">Your email stays private. Other players see only your game profile.</small>
+</div>
+<form id="playerForm" hidden>
+<div class="photoLine"><img id="playerPreview" alt="Portrait preview" src="crest.svg">
+<div><label class="photoPick">Upload portrait<input id="portraitFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<button type="button" id="removePhoto" hidden>Remove</button>
+<small>JPG, PNG or WebP · Up to 8 MB<br>Centered square crop</small></div></div>
+<label>Player name<input id="profileName" required minlength="3" maxlength="24" placeholder="Choose a unique name" autocomplete="off" autocapitalize="words"></label>
+<label>Biography <span>Optional</span><textarea id="profileBio" maxlength="240" rows="3" placeholder="Tell the realm about yourself"></textarea></label>
+<small>Everyone in the realm can see your player name, portrait and biography.</small>
+<div class="playerActions"><button type="button" id="cancelProfile">Cancel</button><button class="mainAction" id="saveProfile">Sign up</button></div>
+</form>
+<div id="playerView" hidden>
+<div class="photoLine"><img id="playerPhoto" src="crest.svg" alt=""><div><h3 id="playerName"></h3><div id="playerGuild"></div><small id="playerJoined"></small></div></div>
+<p id="playerBio"></p>
+<div id="profileScores"></div>
+<div id="profileHome"></div>
+<div id="profileTitles"></div>
+<div class="playerActions"><button id="profileEdit" class="mainAction">Edit profile</button><button id="profileLetter">Message</button><button id="profilePact">Diplomacy</button></div>
+</div>
+<div id="profileFeedback" aria-live="polite"></div>
+<button id="profileRetry" hidden>Try again</button>
+<button type="button" class="accountLink" id="playerLogout" hidden>Log out</button>
+</div>
+</dialog>
+<dialog id="world" class="gameDialog" aria-labelledby="worldTitle">
+<div class="realmHead"><img src="crest.svg" alt=""><div><h2 id="worldTitle">World Chat</h2><small>All 67 counties</small></div><button id="worldClose" aria-label="Close World Chat">×</button></div>
+<div class="realmFilters"><button id="realmAll" aria-pressed="true">All messages</button><button id="realmNews" aria-pressed="false">Announcements</button></div>
+<div id="realmLog" role="log" aria-live="polite" aria-label="Realm activity" tabindex="0"></div>
+<button id="realmLatest" hidden>New messages</button>
+<form id="realmForm"><label for="realmInput" id="realmAs">Visible to the whole realm</label>
+<div><textarea id="realmInput" rows="2" maxlength="500" placeholder="Message the realm…" required></textarea><button id="realmSend" disabled>Send</button></div>
+<small id="realmStatus" role="status"></small></form>
+</dialog>
+<dialog id="council" class="gameDialog" aria-labelledby="civTitle">
+<div class="civHead"><div><h2 id="civTitle"></h2><small id="civPlace"></small></div><button id="civClose" aria-label="Close panel">×</button></div>
+<div id="civBody"></div><div id="civResult" role="status"></div>
+</dialog>
+<script src="map.js?v=25"></script>
+<script src="email.js?v=27"></script>
+<script src="cities.js?v=26"></script>
+<script src="world.js?v=25"></script>
+<script src="transport.js?v=26"></script>
+<script src="barracks.js?v=25"></script>
+<script src="desk.js?v=26"></script>
+<script src="spy.js?v=23"></script>
+<script src="garrison.js?v=23"></script>
+<script src="siege.js?v=25"></script>
+<script src="town-hall.js?v=25"></script>
+<script src="guild.js?v=25"></script>
+<script src="leaderboard.js?v=26"></script>
+<script src="holdings.js?v=25"></script>
+<script src="market.js?v=23"></script>
+<script src="council.js?v=23"></script>
+<script src="profile.js?v=26"></script>
+<script src="app.js?v=16"></script>
+</body>
+</html>
