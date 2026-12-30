@@ -1,0 +1,22 @@
+name: Import Keystone
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/import.yml]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'Diogenes4120/keystone-mmo'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -eu
+          echo "e48384bcb1ec06918017971f3183044b55d408d8f75381fc8050cbe7f2aa3f04  Keystone-GitHub.zip" | sha256sum -c -
+          test ! -e package.json
+          unzip -nq Keystone-GitHub.zip
+          git rm Keystone-GitHub.zip
+          git add .
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Import Keystone"
+          git push origin HEAD:main
