@@ -12,7 +12,7 @@ function setup(){
   const found=db.prepare('INSERT INTO cities(county,player,slot,name,founded) VALUES(?,?,?,?,?)')
   found.bind('Centre','me',1,'Home',start-3600).run()
   found.bind('Centre','them',2,'Rival',start-3600).run()
-  const seed=(kind,count)=>db.prepare("INSERT INTO military_orders VALUES(?,'Centre',1,?,?,?,1,?,'Iron',0,'Grain',0)")
+  const seed=(kind,count)=>db.prepare("INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount) VALUES(?,'Centre',1,?,?,?,1,?,'Iron',0,'Grain',0)")
     .bind(crypto.randomUUID(),kind,count,start-1000,start-1000+count).run()
   const api=async (t,body,status=body?201:200)=>{
     const req=new Request('https://test.example/'+(body==='desk'?'?desk=Centre':''),body&&typeof body==='object'?{
@@ -40,10 +40,12 @@ test('Upkeep starts on individual completion. Cannons have the highest attack, d
   const queued=await api(45,{military:'cannons',quantity:1,cost:0,upkeep:0})
   assert.equal(queued.stock.Iron,before.stock.Iron-16)
   assert.equal(queued.stock.Lumber,before.stock.Lumber-10)
+  assert.equal(queued.stock.Coal,before.stock.Coal-8)
   assert.equal((await api(104)).upkeep.Iron,0)
   const ready=await api(105)
   assert.equal(ready.upkeep.Iron,1)
   assert.equal(ready.upkeep.Lumber,1)
+  assert.equal(ready.upkeep.Coal,0)
   assert.equal(ready.upkeep.Grain,0)
   await api(105,{military:'infantry',quantity:2})
   assert.equal((await api(120)).upkeep.Fish,0.1)

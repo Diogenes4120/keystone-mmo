@@ -23,7 +23,7 @@ test('World ranks combine cities and trained units, hide account IDs, and count 
   send.bind('a','Centre',1,east,2,'Lumber',9,200,500).run()
   send.bind('b','Centre',1,east,1,'Lumber',20,200,300).run()
   send.bind('c',east,2,'Centre',1,'Lumber',3,200,500).run()
-  db.prepare("INSERT INTO military_orders VALUES('a','Centre',1,'infantry',5,200,15,275,'Iron',5,'Grain',5)").bind().run()
+  db.prepare("INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount) VALUES('a','Centre',1,'infantry',5,200,15,275,'Iron',5,'Grain',5)").bind().run()
   db.prepare("INSERT INTO upgrades(county,slot,good,level,built,increment,first_material,first_amount,second_material,second_amount,started) VALUES('Centre',1,'Iron',2,250,0.5,'Stone',6,'Coal',4,220)").bind().run()
   const [a,b]=await ranks(220)
   assert.equal(a.name,'Main')

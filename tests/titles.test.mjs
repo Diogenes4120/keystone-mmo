@@ -14,7 +14,7 @@ function setup(){
   for(const [i,p] of ['a','b','c','d'].entries()){
     db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('Centre',?,?,?,100)").bind(p,i+1,'Fort '+p).run()
     for(const [kind,n] of [['cavalry',40],['cannons',4],['scouts',1]]){
-      db.prepare("INSERT INTO military_orders VALUES(?,'Centre',?,?,?,100,1,?,'Iron',0,'Grain',0)")
+      db.prepare("INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount) VALUES(?,'Centre',?,?,?,100,1,?,'Iron',0,'Grain',0)")
         .bind(crypto.randomUUID(),i+1,kind,n,100+n).run()
     }
   }

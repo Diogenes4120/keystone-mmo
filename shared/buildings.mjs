@@ -70,7 +70,7 @@ export const troopTypes={
     strength:'Highest attack. Each cannon also deals up to 8 direct wall damage.',
     weakness:'Needs two crew and a separate escort per gun on the road. Cannot scout.',
     attack:16,defense:0,fortDefense:16,speed:1,scouting:0,wall:8,seconds:60,
-    cost:[{name:'Iron',amount:16},{name:'Lumber',amount:10}]
+    cost:[{name:'Iron',amount:16},{name:'Lumber',amount:10},{name:'Coal',amount:8}]
   },
   rangers:{
     name:'Rangers',short:'Rangers',role:'Frontier skirmishers',
@@ -81,14 +81,14 @@ export const troopTypes={
   }
 }
 export const warships={
-  frigate:{name:'Frigate',attack:52,defense:0,fortDefense:40,speed:7,wall:10,scouting:0,seconds:900,gold:180,iron:80,lumber:120},
-  lineShip:{name:'Ship of the Line',attack:105,defense:0,fortDefense:95,speed:3,wall:30,scouting:0,seconds:1800,gold:420,iron:180,lumber:230}
+  frigate:{name:'Frigate',attack:52,defense:0,fortDefense:40,speed:7,wall:10,scouting:0,seconds:900,gold:180,iron:80,lumber:120,coal:40},
+  lineShip:{name:'Ship of the Line',attack:105,defense:0,fortDefense:95,speed:3,wall:30,scouting:0,seconds:1800,gold:420,iron:180,lumber:230,coal:90}
 }
 export const combatTypes={...troopTypes,...warships}
 export const isShip=k=>Object.hasOwn(warships,k)
 export const shipLimit=level=>1+Math.floor(level/5)
 export const freeSlots=(fort,k)=>isShip(k)?fort.shipFree:fort.free
-export const berthCost=kind=>['Gold','Iron','Lumber'].map(name=>({name,amount:warships[kind][name.toLowerCase()]}))
+export const berthCost=kind=>['Gold','Iron','Lumber','Coal'].map(name=>({name,amount:warships[kind][name.toLowerCase()]}))
 // Hourly supply demand is based on completed units, including those away.
 export function unitUpkeep(kind,count=1,discount=0){
   const guns=count*(1-discount)

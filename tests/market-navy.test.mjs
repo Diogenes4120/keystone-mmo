@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {database} from './sqlite.mjs'
 import {transportApi} from '../db/transport.mjs'
-import {warships,shipLimit} from '../shared/buildings.mjs'
+import {warships,shipLimit,berthCost,militaryPrice,troopTypes} from '../shared/buildings.mjs'
 const t=210000
 const own=data=>data.cities.find(c=>c.mine)
 function setup(){
@@ -129,4 +129,42 @@ test('Allied naval reinforcements reserve berths immediately, defend on arrival 
   assert.equal(fort.free,25)
   const [leaving]=(await call('a',move.arrives,{guild:'recall',id:move.id})).guild.orders
   assert.equal(own(await call('a',leaving.homeAt)).troops.lineShip,1)
+})
+
+test('Guns and warships require the displayed coal up front, even for batch orders',async()=>{
+  for(const [order,price,coal] of [
+    [{military:'cannons',quantity:3},militaryPrice(troopTypes.cannons,3),24],
+    [{warship:'frigate'},berthCost('frigate'),40],
+    [{warship:'lineShip'},berthCost('lineShip'),90]
+  ]){
+    assert.equal(price.find(c=>c.name==='Coal').amount,coal)
+    const {call,db}=setup()
+    await call('a',t-100,{military:'barracks',quantity:1})
+    const before=own(await call('a',t))
+    // Reserve coal so we're short by one while all other materials are available.
+    db.prepare(`INSERT INTO market_offers (id,county,slot,seller,good,amount,price,vehicle,posted)
+      VALUES('lot','Erie',1,'a','Coal',?,1,'wagon',?)`).bind(before.stock.Coal-coal+1,t).run()
+    await call('a',t,{...order,coal:0,cost:[]},409)
+    assert.equal(own(await call('a',t)).stock.Coal,coal-1)
+    db.prepare("UPDATE market_offers SET amount=amount-1 WHERE id='lot'").bind().run()
+    const built=own(await call('a',t,{...order,coal:0,cost:[]}))
+    assert.equal(built.stock.Coal,0)
+    for(const {name,amount} of price){
+      if(name==='Gold')assert.equal(built.treasury.balance,before.treasury.balance-amount)
+      else if(name!=='Coal')assert.equal(built.stock[name],before.stock[name]-amount)
+    }
+    assert.equal(own(await call('a',t)).stock.Coal,0)
+  }
+})
+
+test('Old cannon and ship orders retain their original price',async()=>{
+  const {call,db}=setup()
+  const before=own(await call('a',t))
+  db.prepare(`INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount)
+    VALUES('old-gun','Erie',1,'cannons',1,?,60,?,'Iron',16,'Lumber',10)`).bind(t,t+60).run()
+  db.prepare(`INSERT INTO naval_orders (id,county,slot,kind,started,finish,gold,iron,lumber)
+    VALUES('old-ship','Erie',1,'frigate',?,?,180,80,120)`).bind(t,t+900).run()
+  const after=own(await call('a',t))
+  assert.equal(after.stock.Coal,before.stock.Coal)
+  assert.equal(after.stock.Iron,before.stock.Iron-96)
 })

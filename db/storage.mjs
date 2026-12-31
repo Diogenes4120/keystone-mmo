@@ -35,7 +35,7 @@ export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c
                    built,good,level,gold_cost)) ${matching('upgrades','c')})),
  'vehicles', json((SELECT json_group_array(json_array(started,first_material,first_amount,second_material,second_amount,
                    finish,vehicle)) ${matching('vehicle_builds','c')})),
- 'navy', json((SELECT json_group_array(json_array(kind,started,finish,gold,iron,lumber)) ${matching('naval_orders','c')})),
+ 'navy', json((SELECT json_group_array(json_array(kind,started,finish,gold,iron,lumber,coal)) ${matching('naval_orders','c')})),
  'offers', json((SELECT json_group_array(json_array(m.posted,m.good,m.amount,m.vehicle,m.canceled,s.departure))
     FROM market_offers m LEFT JOIN shipments s ON s.id='m:'||m.id WHERE m.county=c.county AND m.slot=c.slot)),
  'moves', json((SELECT json_group_array(json_array(happened,kind,change)) ${matching('garrison_moves','c')})),
@@ -47,7 +47,7 @@ export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c
     d.started,d.expires,d.recalled,battle.returned,d.rally IS NOT NULL,d.escort,d.march,battle.wiped AND battle.impact IS NULL,
     d.id,d.origin,d.sender,json((SELECT json_group_array(json_array(effective,kind,quantity)) FROM battle_losses WHERE duty=d.id)))) ${duties('c')})),
  'engagements', json((SELECT json_group_array(json_array(rowid,happened,action,origin=c.county AND sender=c.slot,kind,quantity,returned,hp,good,amount,stone,lumber,rally,escort,wiped,haul,impact,settled)) ${engagements('c')})),
- 'training', json((SELECT json_group_array(json_array(started,first_material,first_amount,second_material,second_amount,finish,kind,quantity,seconds))
+ 'training', json((SELECT json_group_array(json_array(started,first_material,first_amount,second_material,second_amount,finish,kind,quantity,seconds,coal))
                    ${matching('military_orders','c')})),
  'sent', json((SELECT json_group_array(json_array(s.departure,s.good,s.amount,s.vehicle,coalesce(s.home_at,s.arrival),m.price,s.arrival))
     FROM shipments s LEFT JOIN market_offers m ON s.id='m:'||m.id AND m.id=substr(s.id,3) WHERE s.origin=c.county AND s.sender=c.slot)),
@@ -155,9 +155,9 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
       }else fleet[key]++
     }})
   }
-  for(const [time,a,x,b,y,finish,kind,quantity,seconds] of log.training){
+  for(const [time,a,x,b,y,finish,kind,quantity,seconds,coal=0] of log.training){
     if(time>now)continue
-    events.push({time,pay:()=>{stock[a]-=x;stock[b]-=y}})
+    events.push({time,pay:()=>{stock[a]-=x;stock[b]-=y;stock.Coal-=coal}})
     if(kind==='barracks'){
       if(finish<=now)barracks=true
       else pending.barracks=finish
@@ -184,9 +184,9 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
       pending.recruit=time+(completed+1)*seconds
     }
   }
-  for(const [kind,time,finish,gold,iron,lumber] of log.navy){
+  for(const [kind,time,finish,gold,iron,lumber,coal=0] of log.navy){
     if(time>now||(excludeOrdersAtBoundary&&time===now))continue
-    events.push({time,pay:()=>{stock.Iron-=iron;stock.Lumber-=lumber;treasury.spent+=gold}})
+    events.push({time,pay:()=>{stock.Iron-=iron;stock.Lumber-=lumber;stock.Coal-=coal;treasury.spent+=gold}})
     if(finish<=now)troops[kind]++
     else{pending.navy=finish;shipbuilding=kind}
   }

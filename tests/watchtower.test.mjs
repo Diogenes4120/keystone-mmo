@@ -10,7 +10,7 @@ const attack=(quantity=12)=>({castle:'siege',kind:'cavalry',quantity,destination
 const station=(quantity=4)=>({garrison:'station',kind:'infantry',quantity})
 function world(){
   const db=database()
-  const muster=(slot,k,n)=>db.prepare("INSERT INTO military_orders VALUES(?,'Centre',?,?,?,100,1,?,'Iron',0,'Grain',0)").bind(crypto.randomUUID(),slot,k,n,100+n).run()
+  const muster=(slot,k,n)=>db.prepare("INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount) VALUES(?,'Centre',?,?,?,100,1,?,'Iron',0,'Grain',0)").bind(crypto.randomUUID(),slot,k,n,100+n).run()
   for(const [i,p] of ['a','b','c','d'].entries()){
     db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('Centre',?,?,?,100)").bind(p,i+1,'Fort '+p).run()
   }
