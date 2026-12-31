@@ -1,4 +1,4 @@
-import {researchFields,researchPrice,researchLimit,troopTypes} from '../shared/buildings.mjs'
+import {workerLimit,researchFields,researchPrice,researchLimit,troopTypes} from '../shared/buildings.mjs'
 import {baseCounty,seatRole,freightGoods} from '../shared/routes.mjs'
 import {balancesFor,versionGuard} from './storage.mjs'
 import {atlas} from '../shared/map.mjs'
@@ -147,8 +147,8 @@ export async function councilAction(db,player,body,now){
   const {civic,treasury}=state
   let gold=0,finish=now
   if(action==='workers'){
-    if(!freightGoods.includes(subject)||!Number.isInteger(amount)||amount<0||amount>10||
-       amount>civic.free+civic.workers[subject]||amount===civic.workers[subject])return err('Assign up to ten available workers per resource.')
+    if(!freightGoods.includes(subject)||!Number.isInteger(amount)||amount<0||amount>workerLimit||
+       amount>civic.free+civic.workers[subject]||amount===civic.workers[subject])return err('Assign up to '+workerLimit+' extra workers per resource using available population.')
   }else if(action==='research'){
     if(subject==='Naval'&&!state.castle.shipCapacity)return err('Naval research is available in coastal cities.')
     if(!Object.hasOwn(researchFields,subject)||civic.studying||civic.research[subject]>=5||

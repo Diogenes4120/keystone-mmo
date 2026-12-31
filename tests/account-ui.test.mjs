@@ -77,3 +77,36 @@ test('Reset returns to login and an unconfigured site never accepts credentials'
   assert.equal(fields.accountSubmit.textContent,'Log in')
   assert.equal((await page({configured:false})).fields.emailForm.hidden,true)
 })
+
+function profilePage(profile){
+  const events={},fields={},calls=[]
+  const field=id=>fields[id]??={hidden:false,setAttribute(){},querySelector:field,showModal(){calls.push('profile')}}
+  const card=runInNewContext(readFileSync('public/profile.js','utf8')+'\nplayerCard',{
+    document:{getElementById:field,querySelector:()=>null},
+    window:{addEventListener:(event,fn)=>events[event]=fn},
+    keystoneAccount:{ready:Promise.resolve(),request:async()=>Response.json(profile)},
+    goHome:()=>calls.push(['map',card.homeCounty()]),
+    mayorsDesk:{openHome:home=>calls.push(['desk',home.county])}
+  })
+  return {card,calls,start:events.pageshow}
+}
+
+test('Login opens the profile home and desk once, even with multiple holdings',async()=>{
+  const {card,calls,start}=profilePage({mine:true,registered:true,home:{county:'Tioga',name:'Home'}})
+  const holdings=[{mine:true,county:'Adams · Count',role:'Count'},{mine:true,county:'York'},{mine:true,county:'Tioga'}]
+  card.sync(holdings)
+  await start({persisted:false})
+  card.sync(holdings)
+  await start({persisted:true})
+  assert.deepEqual(calls,[['map','Tioga'],['desk','Tioga']])
+  assert.equal(card.homeCounty(),'Tioga')
+})
+test('Players without a holding can choose their first county before receiving reports',async()=>{
+  const {card,calls,start}=profilePage({mine:true,registered:true,home:null})
+  await start({persisted:false})
+  card.sync([{county:'Centre',mine:false}])
+  assert.equal(card.homeCounty(),undefined)
+  card.sync([{county:'Centre',mine:false},{county:'Erie',mine:true}])
+  assert.equal(card.homeCounty(),'Erie')
+  assert.deepEqual(calls,[])
+})

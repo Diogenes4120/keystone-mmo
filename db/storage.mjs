@@ -1,7 +1,7 @@
 import {fights,stolen} from './convoy-sql.mjs'
 import {atlas} from '../shared/map.mjs'
 import {createTravel,convoySize,freightGoods,hourlyRates,cityProvinces,titleBonus,seatRole} from '../shared/routes.mjs'
-import {populationLimit,productionFactor,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
+import {populationLimit,workerBonus,productionFactor,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
 
 const {isCoastal}=createTravel(atlas)
 const provinces=cityProvinces(atlas)
@@ -27,7 +27,7 @@ export function versionGuard(alias){
 
 // Keep historical events on the server. Shipments reserve their space at
 // departure, and the cargo itself becomes usable only on arrival.
-export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c.founded,'since',c.storage_since,'upkeepSince',c.upkeep_since,'yieldsSince',c.yields_since,'goldSince',c.gold_since,
+export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c.founded,'since',c.storage_since,'upkeepSince',c.upkeep_since,'yieldsSince',c.yields_since,'goldSince',c.gold_since,'workersSince',c.workers_since,
  'owner',c.player,'titles',json((SELECT json_group_array(json_array(returned,prize,commander)) FROM
      (SELECT returned,prize,commander FROM castle_events WHERE awarded=1 ORDER BY returned,rowid))),
  'civil',json((SELECT json_group_array(json_array(action,subject,amount,gold,started,finish)) ${matching('civic_orders','c')})),
@@ -74,8 +74,11 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   const treasury={level:1,rate:goldRate(1),minted:0,sales:0,spent:0}
   const civic={workers:goods(0),hospital:1,wounded:{},research:Object.fromEntries(Object.keys(researchFields).map(k=>[k,0]))}
   const injuryPoints={}
+  // Earlier production and spending must replay at the original worker rate.
+  const workersSince=log.workersSince??log.founded??now
+  let bonusPerWorker=workersSince>(log.founded??now) ? .02 : workerBonus
   function recalculate(){
-    freightGoods.forEach((g,i)=>{rates[g]=buildingRate(base[i],levels[g])*productionFactor(g,civic)})
+    freightGoods.forEach((g,i)=>{rates[g]=buildingRate(base[i],levels[g])*productionFactor(g,civic,bonusPerWorker)})
     treasury.rate=goldRate(treasury.level)*(1+.05*civic.research.Commerce)
   }
   let watchtower=1
@@ -95,6 +98,10 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   let shipbuilding=null
   let at=log.founded??now
   const goldStart=Math.max(at,log.goldSince??at)
+  if(workersSince>at&&workersSince<=now)events.push({time:workersSince,apply:()=>{
+    bonusPerWorker=workerBonus
+    recalculate()
+  }})
   if(changeAt>at&&changeAt<=now)events.push({time:changeAt,apply:()=>{
     base=current
     recalculate()

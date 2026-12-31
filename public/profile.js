@@ -4,7 +4,7 @@ const playerCard=(()=>{
   const save=el('saveProfile'),input=el('portraitFile'),feedback=el('profileFeedback')
   const name=el('profileName'),bio=el('profileBio')
   const endpoint='/api/profile'
-  let hasCity=false,current,portrait,requestId=0,uploadId=0,saving=false,preparing=false
+  let homeCounty,current,portrait,requestId=0,uploadId=0,saving=false,preparing=false
   function show(mode,heading,kicker='Keystone'){
     for(const section of ['playerWelcome','playerView','playerForm'])el(section).hidden=section!==mode
     el('playerTitle').textContent=heading
@@ -17,7 +17,7 @@ const playerCard=(()=>{
     if(mode==='playerWelcome')keystoneAccount.welcome()
   }
   function setUser(p){
-    hasCity=!!p?.home
+    homeCounty=p?.home?.county
     tab.querySelector('img').src=p?.portrait||'crest.svg'
     const label=p?p.registered?'Profile':p.home?'Profile':'Sign up':'Log in'
     tab.querySelector('span').textContent=label
@@ -72,7 +72,7 @@ const playerCard=(()=>{
     }
     el('profileEdit').hidden=!p.mine
     el('profileEdit').textContent=p.registered?'Edit profile':'Create profile'
-    el('profileLetter').hidden=el('profilePact').hidden=p.mine||!hasCity
+    el('profileLetter').hidden=el('profilePact').hidden=p.mine||!homeCounty
     const scores=el('profileScores')
     const renderScore=r=>scores.replaceChildren(info('World rank',r?'#'+r.ranks.world:'Unranked'),info('Holdings',p.holdings),info('Battles won',r?.battles??0))
     if(p.home&&!entry)scores.replaceChildren(info('World rank','…'),info('Holdings',p.holdings),info('Battles won','…'))
@@ -163,7 +163,7 @@ const playerCard=(()=>{
     }catch{feedback.textContent='Could not confirm your changes. Reopen your profile to check.'}
     finally{saving=false;for(const n of form.elements)n.disabled=false}
   }
-  async function start(){
+  async function start({persisted}){
     const id=requestId
     try{
       await keystoneAccount.ready
@@ -173,9 +173,16 @@ const playerCard=(()=>{
       if(document.querySelector('dialog[open]'))return
       if(!p){current=null;show('playerWelcome','Welcome to Keystone')}
       else if(!p.home&&!p.registered){current=p;edit()}
-
+      else if(p.home&&!persisted){
+        goHome()
+        mayorsDesk.openHome(p.home)
+      }
     }catch{tab.title='Open player profile';if(id===requestId)open()}
   }
   window.addEventListener('pageshow',start)
-  return {open,sync(cities){hasCity=cities.some(c=>c.mine)}}
+  return {open,homeCounty:()=>homeCounty,sync(cities){
+    // A first city can be founded after the profile has loaded.
+    if(!cities.some(c=>c.mine&&c.county===homeCounty))
+      homeCounty=cities.find(c=>c.mine&&!c.role)?.county
+  }}
 })()

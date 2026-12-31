@@ -11,7 +11,8 @@ const baseRate = 10, bonus = 0.5
 const production = hourlyRates
 const sorted = [...provinces].sort((a,b)=>a.name.localeCompare(b.name))
 const stage=$('stage'),map=$('map'),label=$('label'),hover=$('hover')
-let selected = provinces.find(p=>p.name==='Centre')
+const defaultProvince=provinces.find(p=>p.name==='Centre')
+let selected=defaultProvince
 let scale=1,zoom=1,dx=0,dy=0,cx,cy,leftEdge,bottomEdge
 const range = (n,min,max)=>Math.max(min,Math.min(n,max))
 const repeat = (n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
@@ -172,7 +173,12 @@ function magnify(f,x,y){
 $('zoomIn').onclick=()=>magnify(1.45)
 $('zoomOut').onclick=()=>magnify(1/1.45)
 $('reset').onclick=fit
-$('home').onclick=()=>{fit();select(provinces.find(p=>p.name==='Centre'))}
+function goHome(){
+ const county=baseCounty(playerCard.homeCounty())
+ fit()
+ select(provinces.find(p=>p.name===county)??defaultProvince)
+}
+$('home').onclick=goHome
 function enterCounty(p){
  if(!p)return
  select(p,true)

@@ -153,23 +153,24 @@ const mayorsDesk=(()=>{
       content.textContent=e.message||'Could not load reports. Reopen the desk to try again.'
     }
   }
-  function populate(preferred){
-    const owned=(state?.cities||[]).filter(c=>c.mine)
+  function populate(preferred,home){
+    // The profile can arrive before the full list of holdings on login.
+    const owned=state?state.cities.filter(c=>c.mine):home?[home]:[]
     city.replaceChildren(...owned.map(c=>new Option(c.name+' · '+c.county,c.county)))
     if(owned.some(c=>c.county===preferred))city.value=preferred
     el('deskTabs').hidden=dialog.querySelector('.deskTools').hidden=!owned.length
   }
-  function open(i=0,preferred=shippingPanel.county(),date=''){
+  function open(i=0,preferred=shippingPanel.county(),date='',home){
     tab=i
     followToday=!date
     day.value=date
     report=null
-    populate(preferred)
+    populate(preferred,home)
     dialog.showModal()
     dialog.scrollTop=0
     render()
     load()
-    shippingPanel.refresh()
+    if(!home)shippingPanel.refresh()
   }
   function markSeen(){
     if(!report)return
@@ -253,7 +254,7 @@ const mayorsDesk=(()=>{
     else open()
   }
   el('deskClose').onclick=()=>dialog.close()
-  return {open,unavailable(){
+  return {open,openHome(home){open(0,home.county,'',home)},unavailable(){
     if(dialog.open&&!state)content.textContent='Cannot load your cities. Close and reopen the desk to retry.'
   },sync(next){
     state=next

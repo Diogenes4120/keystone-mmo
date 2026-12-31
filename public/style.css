@@ -14,6 +14,7 @@ button svg,.count svg,.search>svg,.region svg{width:20px;height:20px;stroke:curr
 header{display:flex;align-items:center;position:relative;height:var(--header);padding:0 var(--gutter);background:linear-gradient(115deg,#11232c,#0a1821);box-shadow:0 2px 14px #040b0e73;border-bottom:1px solid #b8a27075;z-index:5}
 .brand{display:flex;align-items:center;gap:12px;font:600 1.62rem Cinzel,serif;letter-spacing:.09em;color:var(--gold);text-transform:uppercase}
 .brand img{width:42px}
+.releaseStage{position:absolute;z-index:1;pointer-events:none;top:14px;left:calc(var(--card) + var(--gutter) + min(var(--card),18px));padding:5px 10px;border:1px solid var(--line);border-radius:5px;color:var(--gold);background:#0c1c26dc;font:800 .69rem/1.3 Manrope,sans-serif;text-transform:uppercase;letter-spacing:.12em}
 nav{height:100%;margin-left:clamp(40px,5vw,90px)}
 #home{height:100%;padding:0 21px;display:flex;gap:10px;align-items:center;font-weight:700;color:var(--gold);position:relative;background:linear-gradient(transparent,#d6a2560e);box-shadow:inset 0 -3px var(--gold)}
 .count,.search{display:flex;align-items:center;gap:10px;font-size:.92rem;color:#e3e6df}

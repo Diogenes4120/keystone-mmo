@@ -25,7 +25,10 @@
 .civRow{padding:12px 0;border-bottom:1px solid #9ab8bd35;flex-wrap:wrap}
 .civRow>div:first-child{min-width:125px;flex:1}
 .civRow strong,.civRow>[data-until]{color:var(--gold)}
-.civRow .civStep strong{min-width:27px;text-align:center}
+.civRow .civStep strong{min-width:35px;text-align:center}
+.workerSteps{display:flex;align-items:center;gap:6px;font-size:.9rem}
+#council .workerSteps button{min-width:44px;padding:5px 10px}
+#council .workerSteps button[aria-pressed=true]{background:var(--gold);color:#10212b;border-color:var(--gold)}
 #council .civStep button{font-size:1.25rem;width:39px;padding:2px}
 .civStat{padding:11px 13px;background:#0b202a;border:1px solid var(--line);border-radius:8px;font-size:.88rem;flex-wrap:wrap}
 .civStat b{color:var(--gold);font:500 1.33rem Source,serif}

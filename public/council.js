@@ -13,6 +13,7 @@ const councilPanel=(()=>{
   const row=(title,caption,action='')=>`<div class="civRow"><div><b>${esc(title)}</b><small>${caption}</small></div>${action}</div>`
   const sum=o=>Object.values(o).reduce((n,v)=>n+v,0)
   let data,page='',cityKey,contact,resource='',busy=false,confirming=false,last=''
+  let workerStep=1
   const community=()=>data?.community
   const people=()=>community()?.people||[]
   const city=()=>data?.cities.find(c=>c.mine&&c.county===cityKey)
@@ -45,11 +46,14 @@ const councilPanel=(()=>{
       return `<div class="civStat"><b>${v.free} available</b>${assigned} / ${v.total} people assigned</div>
         <div class="civBar"><i style="width:${100*v.employed/v.total}%"></i><i style="width:${100*v.military/v.total}%"></i></div>
         <small>${v.employed} workers · ${v.military} military, including orders</small>
-        <p>Each production level employs one worker. Assign up to 10 extra workers per good for +2% output each. Each Town Hall upgrade adds 50 people.</p>`+
+        <p>Each production level uses one worker. Assign up to ${workerLimit} extra workers per good. Each adds ${workerBonus*100}% output, up to +${workerLimit*workerBonus*100}%. Each Town Hall upgrade adds 50 people.</p>
+        <div class="workerSteps" role="group" aria-label="Workers per adjustment">Adjust by
+          ${[1,10,50,workerLimit].map(n=>`<button data-do="step" data-arg="${n}" aria-pressed="${n===workerStep}">${n===workerLimit?'Max':n}</button>`).join('')}
+        </div>`+
         freightGoods.map(g=>{
           const n=v.workers[g]
-          return row(g,fmt(c.rates[g])+'/h · '+c.levels[g]+' base'+(c.pending[g]?' + 1 reserved':''),
-            `<div class="civStep">${button('−','less',g,!n)}<strong>+${n}</strong>${button('+','more',g,n===10||!v.free)}</div>`)
+          return row(g+(n?' <strong>+'+fmt(n*workerBonus*100)+'%</strong>':''),fmt(c.rates[g])+'/h · '+c.levels[g]+' base'+(c.pending[g]?' + 1 reserved':''),
+            `<div class="civStep">${button('−','less',g,!n)}<strong>+${n}</strong>${button('+','more',g,n>=workerLimit||!v.free)}</div>`)
         }).join('')
     }
     if(page==='academy'){
@@ -147,6 +151,7 @@ const councilPanel=(()=>{
     clock()
   }
   function open(name,key){
+    workerStep=1
     page=name;contact=key;confirming=false;resource=''
     result.textContent=''
     if(!dialog.open)dialog.showModal()
@@ -166,7 +171,12 @@ const councilPanel=(()=>{
     if(['letters','pacts'].includes(act))return open(act,contact)
     if(act==='confirm'){confirming=true;return paint()}
     let order={id:crypto.randomUUID(),county:cityKey,council:act,contact,subject:arg}
-    if(act==='more'||act==='less')Object.assign(order,{council:'workers',amount:c.civic.workers[arg]+(act==='more'?1:-1)})
+    if(act==='step'){workerStep=Number(arg);result.textContent='';return paint()}
+    if(act==='more'||act==='less'){
+      const n=c.civic.workers[arg]
+      const amount=act==='more'?Math.min(workerLimit,n+workerStep,n+c.civic.free):Math.max(0,n-workerStep)
+      Object.assign(order,{council:'workers',amount})
+    }
     if(act==='upgrade')order={county:cityKey,good:'Hospital',level:c.civic.hospital}
     if(act==='heal')order.amount=Math.min(c.civic.wounded[arg],c.treasury.balance,c.civic.free)
     if(act==='diplomacy')order.order=arg
@@ -182,7 +192,7 @@ const councilPanel=(()=>{
     if(order.message&&el('civMessage'))el('civMessage').value=''
     if(order.note&&el('civNote'))el('civNote').value=''
     confirming=false
-    result.textContent=({more:'Worker assigned.',less:'Worker released.',release:'Beginner protection ended.',upgrade:'Hospital upgrade started.',research:'Research started.',heal:'Treatment started.',read:'Marked as read.',letter:'Message sent.',chat:'Sent to guild.',diplomacy:'Diplomacy updated.',deposit:'Gold deposited.',grant:'Grant delivered.'})[act]
+    result.textContent=order.council==='workers'?arg+' · '+order.amount+' extra workers · +'+fmt(order.amount*workerBonus*100)+'% output':({release:'Beginner protection ended.',upgrade:'Hospital upgrade started.',research:'Research started.',heal:'Treatment started.',read:'Marked as read.',letter:'Message sent.',chat:'Sent to guild.',diplomacy:'Diplomacy updated.',deposit:'Gold deposited.',grant:'Grant delivered.'})[act]
     paint()
   }
   for(const b of document.querySelectorAll('[data-office]'))b.onclick=()=>open(b.dataset.office)

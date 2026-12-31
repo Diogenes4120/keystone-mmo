@@ -29,7 +29,7 @@ const keystoneAccount=(()=>{
     mode=next
     const signup=mode==='signup',login=mode==='login',verify=mode==='verify',reset=mode==='reset'
     el('playerTitle').textContent=signup?'Join the realm':login?'Welcome back':verify?'Check your email':reset?'Reset password':'Welcome to Keystone'
-    el('playerKicker').textContent='Keystone'
+    el('playerKicker').textContent='Keystone · Early Alpha'
     el('accountTabs').hidden=!login&&!signup
     el('signupMode').setAttribute('aria-pressed',String(signup))
     el('loginMode').setAttribute('aria-pressed',String(login))
