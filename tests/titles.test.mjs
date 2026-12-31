@@ -323,3 +323,13 @@ test('Artillery needs a 20% advantage to breach, and shortages affect only local
   assert.equal(attack(21).damage,100)
   assert.equal(garrisonDefense({infantry:10,cannons:2},true,['Iron'],{infantry:5,cannons:2}).defense,228)
 })
+
+test('Rangers get hometown defense only in their own garrison, before walls and shortages',()=>{
+  const guard=(home,allies,walls=false,shortages=[])=>garrisonDefense(
+    {rangers:home+allies},walls,shortages,{rangers:home}).defense
+  assert.equal(guard(1,0),8)
+  assert.equal(guard(0,1),4)
+  assert.equal(guard(10,5,true),200)
+  assert.equal(guard(10,5,true,['Fish']),160)
+  assert.equal(guard(1,0.5),10)
+})

@@ -87,7 +87,7 @@ function filterReports(reports){
     if(m.skill>=4){
       m.report.troops=snapshot.troops
       m.report.defense=snapshot.fortified===3?seen.castle.defense:
-        garrisonDefense({...snapshot.troops,cannons:0},m.report.castle?.hp>0).defense
+        garrisonDefense({...snapshot.troops,cannons:0},m.report.castle?.hp>0,[],{}).defense
     }
     if(m.skill>=8){
       m.report.stock=snapshot.stock??seen.stock

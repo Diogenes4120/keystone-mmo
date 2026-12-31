@@ -74,9 +74,9 @@ export const troopTypes={
   },
   rangers:{
     name:'Rangers',short:'Rangers',role:'Frontier skirmishers',
-    strength:'Strong attack and scouting. Training costs no grain.',
-    weakness:'Light defenses and slower than mounted troops.',
-    attack:8,defense:4,speed:5,scouting:8,seconds:35,
+    strength:'Hometown bonus: 8 defense in their own fort, 4 when reinforcing allies. Strong scouting.',
+    weakness:'Slower than mounted troops. No hometown bonus in the field.',
+    attack:8,defense:4,homeBonus:4,speed:5,scouting:8,seconds:35,
     cost:[{name:'Iron',amount:2},{name:'Wool',amount:2}]
   }
 }
@@ -140,9 +140,9 @@ export function repairCost(castle){
   const missing=castle.maxHp-castle.hp
   return [{name:'Stone',amount:Math.ceil(missing/20)},{name:'Lumber',amount:Math.ceil(missing/40)}]
 }
-export function fortStats(kind){
+export function fortStats(kind,home=false){
   const unit=combatTypes[kind]
-  return {attack:0,defense:unit.fortDefense??unit.defense}
+  return {attack:0,defense:(unit.fortDefense??unit.defense)+(home?unit.homeBonus||0:0)}
 }
 export function escortReady(troops,kind,quantity){
   return typeof kind==='string'&&Object.hasOwn(troopTypes,kind)&&kind!=='cannons'&&troops[kind]>=quantity
@@ -163,7 +163,8 @@ export function shortFor(kind,shortages=[]){
 export function garrisonDefense(troops,intact,shortages=[],local=troops){
   const base=Object.entries(troops).reduce((v,[kind,n])=>{
     const penalty=shortFor(kind,shortages)?(local[kind]||0)*.25:0
-    return v+(n-penalty)*fortStats(kind).defense
+    const home=local[kind]||0
+    return v+(home-penalty)*fortStats(kind,true).defense+(n-home)*fortStats(kind).defense
   },0)
   const multiplier=intact?2:1
   return {base,multiplier,defense:Math.floor(multiplier*base)}

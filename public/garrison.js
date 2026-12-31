@@ -56,7 +56,7 @@ const guardPanel=(()=>{
     send.disabled=busy||!valid
     send.textContent=busy?'Saving…':station?'Station':'Withdraw'
     if(feedback.textContent)return
-    const delta=n*fortStats(kind).defense*(shortFor(kind,fort.shortages) ? .75 : 1)*(station?1:-1)
+    const delta=n*fortStats(kind,true).defense*(shortFor(kind,fort.shortages) ? .75 : 1)*(station?1:-1)
     feedback.textContent=!max?station?
       (isShip(kind)?(!fort.shipFree?'All ship berths are occupied or reserved.':'Build a warship in City Center or wait for its return.'):!fort.free?'No free slots. Withdraw a unit or upgrade your castle.':'No field troops of this type. Train more or wait for their return.'):
       'None of your troops of this type are stationed here.':
@@ -89,7 +89,7 @@ const guardPanel=(()=>{
       cells[2].textContent=f.deployed[k]
       btn.setAttribute('aria-label',combatTypes[k].name+', '+c.troops[k]+' field, '+f.stationed[k]+' in fort, '+f.deployed[k]+' away')
     }
-    const unit=combatTypes[kind],stats=fortStats(kind)
+    const unit=combatTypes[kind],stats=fortStats(kind,true)
     if(shortFor(kind,f.shortages))stats.defense*=.75
     el('guardStats').innerHTML='<span>Field <b>'+unit.attack+' ATK · '+unit.defense+' DEF</b></span>'+
       '<span>Fort <b>'+stats.attack+' ATK · '+stats.defense+' DEF</b></span>'+
