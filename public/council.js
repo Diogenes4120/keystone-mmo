@@ -52,7 +52,7 @@ const councilPanel=(()=>{
         </div>`+
         freightGoods.map(g=>{
           const n=v.workers[g]
-          return row(g+(n?' <strong>+'+fmt(n*workerBonus*100)+'%</strong>':''),fmt(c.rates[g])+'/h · '+c.levels[g]+' base'+(c.pending[g]?' + 1 reserved':''),
+          return row(g+(n?' +'+fmt(n*workerBonus*100)+'%':''),fmt(c.rates[g])+'/h · '+c.levels[g]+' base'+(c.pending[g]?' + 1 reserved':''),
             `<div class="civStep">${button('−','less',g,!n)}<strong>+${n}</strong>${button('+','more',g,n>=workerLimit||!v.free)}</div>`)
         }).join('')
     }
