@@ -79,13 +79,17 @@ const keystoneAccount=(()=>{
       if(!response.ok)throw Error()
       const data=await response.json()
       if(!data.config){
-        offline='Email registration is not open yet. You can explore the map while the realm is being prepared.'
+        offline='Email signup and login are temporarily unavailable. You can still explore all 67 counties.'
         return
       }
       sdk=await import('/keystone-auth-sdk.js?v=26')
       auth=sdk.initializeAuth(sdk.initializeApp(data.config),{persistence:[sdk.indexedDBLocalPersistence,sdk.browserLocalPersistence,sdk.browserSessionPersistence]})
       await auth.authStateReady()
       const user=auth.currentUser
+      if(user&&!user.emailVerified){
+        // A saved Firebase session can predate verification in a mail app.
+        await user.reload()
+      }
       if(user?.emailVerified)await connect(user)
       sdk.onAuthStateChanged(auth,next=>{
         if(connected&&next?.uid!==user?.uid)location.reload()
@@ -104,6 +108,8 @@ const keystoneAccount=(()=>{
     }
   }
   function localStorageMode(){
+    const view=new URLSearchParams(location.search).get('account')
+    if(view==='signup'||view==='login')return view
     try{return localStorage.getItem('keystone-returning')?'login':'signup'}catch{return 'signup'}
   }
   async function request(path,init={}){
@@ -138,14 +144,24 @@ const keystoneAccount=(()=>{
   el('playerLogout').onclick=()=>run(async()=>{await sdk.signOut(auth);location.reload()})
   el('playerDialog').addEventListener('close',()=>{password.value=''})
   resend.onclick=()=>run(send)
-  el('checkEmail').onclick=()=>run(async()=>{
-    await auth.currentUser.reload()
-    if(!auth.currentUser.emailVerified){say('This address is still unverified. Open the email link first.');return}
-    await enter()
+  function checkVerification(automatic=false){
+    if(!auth?.currentUser||mode!=='verify'||busy)return
+    return run(async()=>{
+      await auth.currentUser.reload()
+      if(!auth.currentUser.emailVerified){
+        say(automatic?'Check your inbox for the verification link.':'This address is still unverified. Open the email link first.')
+        return
+      }
+      await enter()
+    })
+  }
+  el('checkEmail').onclick=()=>checkVerification()
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'&&el('playerDialog').open)checkVerification(true)
   })
   form.onsubmit=event=>{
     event.preventDefault()
-    if(!auth||form.hidden)return
+    if(!auth||form.hidden||busy)return
     run(async()=>{
       const address=email.value.trim()
       if(mode==='reset'){

@@ -76,10 +76,11 @@ const holdingsPanel=(()=>{
   }
   function paint(){
     if(!dialog.open)return
+    const guest=!data&&!keystoneAccount.active
     const rows=data?.cities.filter(c=>c.county===p.name)||[]
     const own=rows.find(c=>c.mine)
     if(!picked&&own)picked=own.slot
-    el('countyMeta').textContent=['Western','Central','Eastern'][p.region]+(data?' · '+rows.length+' of 5 settled':' · Loading holdings')
+    el('countyMeta').textContent=['Western','Central','Eastern'][p.region]+(data?' · '+rows.length+' of 5 settled':guest?' · Guest view':' · Loading holdings')
     const list=el('holdings')
     for(const a of layout.sites){
       const c=rows.find(v=>v.slot===a.slot)
@@ -91,7 +92,7 @@ const holdingsPanel=(()=>{
         place(btn,a)
         list.append(btn)
       }
-      const status=!data?'Loading':!c?'Vacant':c.mine?'Your city':c.ally?'Ally':'Rival'
+      const status=guest?'Holding':!data?'Loading':!c?'Vacant':c.mine?'Your city':c.ally?'Ally':'Rival'
       btn.className=!c?'empty':c.mine?'owned':c.ally?'friend':'rival'
       btn.setAttribute('aria-pressed',String(a.slot===picked))
       btn.setAttribute('aria-label','Holding '+a.slot+' · '+(c?c.name+' · ':'')+status)
@@ -123,7 +124,7 @@ const holdingsPanel=(()=>{
       const {king}=layout.standing
       const region=['Western','Central','Eastern'][p.region]
       title=picked==='Count'?'Count of '+p.name:'King of the '+region+' Region'
-      const status=!data?'Loading…':target?.mine?'Your estate':target?'Held by '+target.ruler:'Vacant · Capture this holding'
+      const status=guest?'Sign in to see the ruler':!data?'Loading…':target?.mine?'Your estate':target?'Held by '+target.ruler:'Vacant · Capture this holding'
       note=status+' · '+(picked==='Count'?'Half cannon upkeep · +2.5% land speed':'Free cannon upkeep · +5% land speed')
       if(target?.mine){
         add('City Center',()=>townHall.openEstate(p,estate))
@@ -145,9 +146,13 @@ const holdingsPanel=(()=>{
         paint()
       })
       else if(!target?.mine)add('Count · '+p.name,()=>{picked='Count';paint()})
+    }else if(guest){
+      title='Explore '+p.name+' County'
+      note='Sign in with a verified email to see holdings and found a city.'
+      add('View yields',showYields)
     }else if(!data){
       title='Loading holdings…'
-      note='Sign in to manage your cities.'
+      note='Waiting for the latest city information.'
       add('Refresh',()=>shippingPanel.refresh())
     }else if(picked){
       title=target?.name||'Vacant holding '+picked
@@ -184,6 +189,7 @@ const holdingsPanel=(()=>{
       if(target.displayName)note=target.displayName+' · '+note
       add('Profile',()=>playerCard.open(target.contact))
     }
+    if(guest)add('Sign up or log in',()=>playerCard.open())
     rankings.focusCity(target)
     el('siteTitle').textContent=title
     el('siteNote').textContent=note
