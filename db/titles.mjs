@@ -1,14 +1,19 @@
 import {atlas} from '../shared/map.mjs'
 import {cityProvinces,titleRestriction,titleWait} from '../shared/routes.mjs'
 
+const royalDelay=30*86400
+export const openingSql="SELECT min(founded)+"+royalDelay+" AS opens FROM cities WHERE instr(county,' · ')=0"
+
 // Match the profile's earliest founding, with rowid breaking ties. Estates never qualify.
 const mainCounty=player=>`SELECT county FROM cities WHERE player=${player} AND instr(county,' · ')=0
   ORDER BY founded,rowid LIMIT 1`
 export async function challengeRestriction(db,player,holding,now){
-  const {results:[home]}=await db.prepare(`SELECT county,founded,
+  const {results:[home]}=await db.prepare(`SELECT county,founded,(${openingSql}) AS opens,
     EXISTS(SELECT 1 FROM cities WHERE player=? AND county LIKE '% · King') AS king
     FROM cities WHERE player=? AND instr(county,' · ')=0 ORDER BY founded,rowid LIMIT 1`).bind(player,player).all()
-  return titleRestriction(atlas,home?.county,holding,home?.king,now-(home?.founded??now))
+  const reason=titleRestriction(atlas,home?.county,holding,home?.king,now-(home?.founded??now))
+  if(!reason&&holding.endsWith(' · King')&&now<home.opens)return 'Royal castles are protected for the first 30 days.'
+  return reason
 }
 
 // Pass the same map rules to the transaction that awards titles.
@@ -46,6 +51,7 @@ async function settleClaim(db,id){
         WHERE seat.key=castle_events.prize AND home.value=(${mainCounty('castle_events.commander')})
       ) OR NOT EXISTS (SELECT 1 FROM cities home WHERE home.player=castle_events.commander
         AND instr(home.county,' · ')=0 AND home.founded+${titleWait}<=castle_events.happened)
+      OR (prize LIKE '% · King' AND happened<(${openingSql}))
       OR EXISTS (SELECT 1 FROM cities c WHERE c.player=castle_events.commander AND
         (c.county LIKE '% · King' OR (c.county LIKE '% · Count' AND castle_events.prize LIKE '% · Count'))))`).bind(id,eligibleHomes),
     db.prepare(`${succession}, recalls AS (

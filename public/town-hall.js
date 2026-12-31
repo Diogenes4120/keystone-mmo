@@ -90,7 +90,7 @@ const townHall=(()=>{
     const info=yard?quantity+' '+key+(quantity===1?'':'s')+' in fleet':'Lv. '+level+' · '+(isFull(city,key)?key+' full':fmt(rate)+' '+key+'/h')
     const seconds=yard?yard.seconds:upgradeSeconds(level)
     const action=yard?'Build '+key:'Upgrade'
-    const canStart=city&&!missing.length&&!max&&!end&&(yard||city.civic.free>0)
+    const canStart=city&&!missing.length&&!max&&!end
     return {yard,key,name,level,rate,info,seconds,action,max,end,cost,missing,canStart,
       next:yard?null:buildingRate(rate,2)}
   }
@@ -181,7 +181,6 @@ const townHall=(()=>{
     upgrade.classList.toggle('working',!!v.end)
     if(!feedback.dataset.message){
       feedback.textContent=!city?'Build a city here to start producing goods.':
-        !v.end&&freightGoods.includes(v.key)&&!city.civic.free?'Free one worker or upgrade Town Hall first.':
         v.ship?'Crew '+crewSize(v.key)+' · '+city.civic.free+' people available · Speed '+v.ship.speed+' · +'+v.ship.wall+' wall damage. Uses one ship berth when stationed.'+(v.end?' Building '+warships[city.shipbuilding].name+'.':v.missing.length?' Need '+v.missing.map(c=>fmt(c.amount-balance(city,c.name))+' '+c.name).join(' and ')+'.':''):
         v.broken?'Repair the walls to restore protection and double defense.':
         v.fort&&v.end?'The new slots and stronger walls unlock together.':

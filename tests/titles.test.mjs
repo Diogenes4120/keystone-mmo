@@ -7,7 +7,7 @@ import {atlas} from '../shared/map.mjs'
 import {fight} from '../db/battles.mjs'
 import {spyPlan,neutralFort,siegePower,garrisonDefense} from '../shared/buildings.mjs'
 
-const start=100000,count='Centre · Count',king='Elk · King'
+const start=2700000,count='Centre · Count',king='Elk · King'
 const own=(data,key='Centre')=>data.cities.find(c=>c.mine&&c.county===key)
 const challenge={castle:'siege',destination:count,target:1,quantity:70,kind:'cavalry'}
 const coronation={...challenge,destination:king,quantity:260}
@@ -288,12 +288,16 @@ test('Overlapping challenges cannot award both seats, even when both return offl
   }
 })
 
-test('Title challenges unlock at exactly 24 hours even if protection ended early',async()=>{
+test('Title challenges require 24 hours and crowns also require a 30-day world',async()=>{
   const db=database(),api=setup(db)
   for(const order of [challenge,coronation]){
     assert.match((await api('a',86499,order,409)).error,/24 hours/)
   }
-  const {battle}=await api('a',86500,coronation)
+  db.prepare("UPDATE cities SET founded=? WHERE player='d'").bind(100000-30*86400).run()
+  const opens=100000
+  assert.equal((await api('a',86500)).royalOpens,opens)
+  assert.match((await api('a',opens-1,coronation,409)).error,/30 days/)
+  const {battle}=await api('a',opens,coronation)
   assert.ok(own(await api('a',battle.returned),king))
   const t=battle.returned
   db.prepare("UPDATE cities SET founded=? WHERE player='b'").bind(t-86399).run()

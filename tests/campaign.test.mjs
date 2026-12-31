@@ -12,7 +12,7 @@ function setup(places,cavalry=90){
   for(const [i,county] of places.entries()){
     const slot=places.slice(0,i).filter(x=>x===county).length+1
     db.prepare('INSERT INTO cities(county,player,slot,name,founded,upkeep_since,yields_since) VALUES(?,?,?,?,?,?,?)')
-      .bind(county,'private-'+i,slot,'City '+i,levyStart-150000,levyStart-150000,levyStart-150000).run()
+      .bind(county,'private-'+i,slot,'City '+i,levyStart-2700000,levyStart-150000,levyStart-150000).run()
     for(const [kind,n] of [['cavalry',cavalry],['cavalry',cavalry],['cavalry',cavalry],['infantry',20],['scouts',2]])
       db.prepare("INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount) VALUES(?,?,?,?,?,?,1,?,'Iron',0,'Grain',0)")
        .bind(crypto.randomUUID(),county,slot,kind,n,t-300,t-300+n).run()

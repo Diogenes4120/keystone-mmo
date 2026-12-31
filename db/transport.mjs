@@ -1,3 +1,4 @@
+import {openingSql} from './titles.mjs'
 import {supplyOrders,resupply} from './supplies.mjs'
 import {crewSize} from '../shared/buildings.mjs'
 import {councilAction,communityData} from './council.mjs'
@@ -113,7 +114,7 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
       if(!province)return json({error:'Choose a county.'},400)
       const [state]=await balancesFor(db,player,province.name,now)
       military=body?.military!==undefined
-      const people=military?(body.military==='barracks'?0:body.quantity*crewSize(body.military)):freightGoods.includes(body.good)?1:0
+      const people=military&&body.military!=='barracks'?body.quantity*crewSize(body.military):0
       if(state&&Number.isInteger(people)&&people>state.civic.free)return json({error:'Not enough free population. Reassign workers or upgrade Town Hall.'},409)
       const action=military?militaryAction(db,player,province,body,now,state):
         body?.vehicle!==undefined?vehicleAction(db,player,province,body,now,travel.isCoastal,state):
@@ -155,6 +156,7 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
     db.prepare(offersSql).bind(player),
     convoyRead(db,player,now),
     db.prepare(incomingSql).bind(player,player),
+    db.prepare(openingSql).bind(),
     ...intelligenceQueries(db,player,now)
   )
   const results=await db.batch(actions)
@@ -177,7 +179,7 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
     if(city.mine)city.convoys=visibleConvoys(results[firstRead+5].results,city,travel)
     delete city.archive
   }
-  const data={now,cities,offers:results[firstRead+4].results,trips:journeys,intel:intelligence(cities,results)}
+  const data={now,royalOpens:results[firstRead+7].results[0].opens,cities,offers:results[firstRead+4].results,trips:journeys,intel:intelligence(cities,results)}
   const guild=results[firstRead+2].results[0]
   if(guild)data.guild={...guild,orders:results[firstRead+3].results}
   data.community=await communityData(db,player,now,cities)

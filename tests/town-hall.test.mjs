@@ -77,11 +77,6 @@ test('each building compounds to level 50, costs scale and cap is binding',async
   }
   await api(t,{county:'Centre',good:'Storehouse',level:50},400)
   t+=8000*3600
-  // Reserve a population of 420 for the eight fully staffed production buildings.
-  for(let level=1;level<7;level++){
-    await api(t,{county:'Centre',good:'Town Hall',level})
-    t+=upgradeSeconds(level)
-  }
   for(const [i,good] of freightGoods.entries()){
     let prev=0
     const initial=(await api(t)).rates[good]

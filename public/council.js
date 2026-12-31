@@ -46,7 +46,7 @@ const councilPanel=(()=>{
       return `<div class="civStat"><b>${v.free} available</b>${assigned} / ${v.total} people assigned</div>
         <div class="civBar"><i style="width:${100*v.employed/v.total}%"></i><i style="width:${100*v.military/v.total}%"></i></div>
         <small>${v.employed} workers · ${v.military} military, including orders</small>
-        <p>Each production level uses one worker. Assign up to ${workerLimit} extra workers per good to increase production. Each Town Hall upgrade adds 50 people.</p>
+        <p>Buildings produce without workers. Assign up to ${workerLimit} workers per good to increase production. Each Town Hall upgrade adds 50 people.</p>
         <div class="workerSteps" role="group" aria-label="Workers per adjustment">Adjust by
           ${[1,10,50,workerLimit].map(n=>`<button data-do="step" data-arg="${n}" aria-pressed="${n===workerStep}">${n===workerLimit?'Max':n}</button>`).join('')}
         </div>`+
@@ -210,6 +210,8 @@ const councilPanel=(()=>{
   }
   const holds=role=>data?.cities.some(c=>c.mine&&c.role===role)
   function titleRule(seat){
+    if(seatRole(seat)==='King'&&data?.now<data?.royalOpens)
+      return 'Protected for 30 days · Sieges open '+new Date(data.royalOpens*1000).toLocaleString()
     const home=data?.cities.find(c=>c.mine&&!c.role)
     const age=home?.founded==null?0:data.now-home.founded
     const reason=titleRestriction(atlas,people().find(p=>p.mine)?.county,seat,holds('King'),age)

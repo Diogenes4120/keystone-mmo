@@ -374,7 +374,7 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   for(const g of freightGoods)output[g]=Math.floor(output[g]+1e-9)
   for(const [kind,points] of Object.entries(injuryPoints))civic.wounded[kind]=Math.max(0,Math.floor(points/100))
   civic.total=populationLimit(treasury.level)
-  civic.employed=total(levels)+total(civic.workers)+freightGoods.filter(g=>pending[g]).length
+  civic.employed=total(civic.workers)
   civic.military=(training?(training.quantity-training.completed)*crewSize(training.kind):0)+(shipbuilding?crewSize(shipbuilding):0)+(civic.treating?.amount||0)
   for(const [kind,n] of Object.entries(troops))civic.military+=crewSize(kind)*n
   civic.free=Math.max(0,civic.total-civic.employed-civic.military)
