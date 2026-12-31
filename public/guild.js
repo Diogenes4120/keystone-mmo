@@ -38,13 +38,14 @@ const guildPanel=(()=>{
     const cover=escortChoice('guild',c,kind.value,n,busy)
     const size=n*(cover.escort?2:1)
     const march=defend&&c&&dst&&type?shippingPanel.plan(c.county,dst.county,kind.value).seconds:0
-    const warning=!defend&&councilPanel.block(dst)||supplyWarning(c,kind.value)
-    send.disabled=busy||!!warning||!valid||!dst||!cover.ok
     const siege=leader()
+    const restriction=!defend&&!siege&&councilPanel.titleRule(dst?.county)
+    const warning=!defend&&councilPanel.block(dst)||supplyWarning(c,kind.value)
+    send.disabled=busy||!!restriction||!!warning||!valid||!dst||!cover.ok
     send.textContent=defend?'Send defenders':siege?'Join siege':'Start rally'
     el('orderSummary').textContent=!c?'Build a city before sending troops.':
       !dst?defend?'You need another guild member with a city to defend.':'No rival cities with intact walls are available.':
-      !available?'Train '+(defend?'defenders':'troops')+', withdraw them from the fort or wait for their return.':
+      restriction?restriction:!available?'Train '+(defend?'defenders':'troops')+', withdraw them from the fort or wait for their return.':
       !valid?'Choose up to '+available+' troops.':
       warning?warning:!cover.ok?'Each cannon needs one non-cannon field escort. Select enough escorts or send fewer guns.':
       defend?'Arrives in '+march+'s. Adds '+(n*(fortStats(kind.value).defense+(cover.escort?fortStats(cover.escort).defense:0))*(dst.breached?1:2))+' defense on arrival. Reserves '+size+(isShip(kind.value)?' ship berth':' slot')+(size===1?'':'s')+' for 24 hours or until recalled.':
@@ -105,7 +106,8 @@ const guildPanel=(()=>{
         const dst=cities().find(c=>c.county===row.destination&&c.slot===row.target)
         if(dst&&!dst.breached&&!dst.ally){
           actions.append(button('Add troops',()=>{selectMode('rally',dst);el('guildForm').scrollIntoView({block:'nearest'})}))
-          if(row.mine)actions.append(button('Launch siege',()=>post({castle:'siege',rally:row.id,county:row.origin,destination:row.destination,target:row.target})))
+          if(row.mine&&councilPanel.titleRule(dst.county))actions.append(element('small',councilPanel.titleRule(dst.county)))
+          else if(row.mine)actions.append(button('Launch siege',()=>post({castle:'siege',rally:row.id,county:row.origin,destination:row.destination,target:row.target})))
         }else actions.append(element('small','Target unavailable. Recall your troops.'))
         card.append(actions)
       }

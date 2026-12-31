@@ -39,10 +39,11 @@ const siegePanel=(()=>{
     const plan=src&&dst&&kind&&shippingPanel.plan(src.county,dst.county,kind)
     const claim=dst?.role?dst.county:''
     el('siegeTitle').textContent=claim?baseCounty(claim)+' · '+dst.role:'Star Castle'
+    const restriction=councilPanel.titleRule(claim)
     const rules=el('titleRules')
     rules.hidden=!claim
     if(claim){
-      rules.textContent=(dst.vacant?'Vacant holding · Level 1 Star Castle. ':'Held by '+dst.ruler+'. ')+
+      rules.textContent=restriction||(dst.vacant?'Vacant holding · Level 1 Star Castle. ':'Held by '+dst.ruler+'. ')+
         'Break the walls and defeat the garrison here to become '+dst.role+'. The estate passes to you when your troops return.'
     }
     const loot=!claim&&!!dst?.breached,available=src?.troops[kind]||0
@@ -56,7 +57,7 @@ const siegePanel=(()=>{
     unit.disabled=qty.disabled=busy||!available
     const cover=escortChoice('siege',src,kind,n,busy)
     const warning=councilPanel.block(dst)||supplyWarning(src,kind)
-    go.disabled=busy||!!warning||!valid||full||!cover.ok
+    go.disabled=busy||!!restriction||!!warning||!valid||full||!cover.ok
     const seconds=plan?siegeSetup+2*plan.seconds:0
     const time=(seconds>=60?Math.floor(seconds/60)+'m ':'')+seconds%60+'s'
     go.textContent=busy?'Sending…':(claim?'Attack '+dst.role+' holding':loot?'Loot city':'Siege castle')+(valid&&cover.ok?' · '+n*fieldPower(kind,cover.escort)+' attack':'')

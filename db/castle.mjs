@@ -1,3 +1,4 @@
+import {challengeRestriction} from './titles.mjs'
 import {canFight} from './pacts.mjs'
 import {freightGoods} from '../shared/routes.mjs'
 import {guildReads} from './guild.mjs'
@@ -44,6 +45,10 @@ export async function castleAction(db,player,body,now,travel,counties){
   const title=!repair&&counties.get(destination).seat?destination:null
   if((body.prize!=null&&body.prize!==title)||(title&&(target!==1||action!=='siege')))
     return {error:'Attack the Count or King holding itself to win its title.'}
+  if(title){
+    const error=await challengeRestriction(db,player,title)
+    if(error)return {error}
+  }
   const [src,other]=await balancesFor(db,player,county,now,destination,target)
   const vacant=!!title&&!other
   let dst=repair?src:other

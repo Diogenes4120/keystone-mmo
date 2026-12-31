@@ -1,3 +1,18 @@
+import {atlas} from '../shared/map.mjs'
+import {cityProvinces,titleRestriction} from '../shared/routes.mjs'
+
+// Match the profile's earliest founding, with rowid breaking ties. Estates never qualify.
+const mainCounty=player=>`SELECT county FROM cities WHERE player=${player} AND instr(county,' · ')=0
+  ORDER BY founded,rowid LIMIT 1`
+export async function challengeRestriction(db,player,holding){
+  const {results:[home]}=await db.prepare(mainCounty('?')).bind(player).all()
+  return titleRestriction(atlas,home?.county,holding)
+}
+
+// Pass the same map rules to the transaction that awards titles.
+const eligibleHomes=JSON.stringify(Object.fromEntries([...cityProvinces(atlas).values()]
+  .filter(p=>p.seat).map(p=>[p.name,atlas.provinces.filter(h=>!titleRestriction(atlas,h.name,p.name)).map(h=>h.name)])))
+
 // A successful challenge transfers the estate on the march home, even
 // when no one is logged in. Recall allied guards and cancel unlaunched
 // rallies involving the estate before transferring it in one D1 transaction.
@@ -9,6 +24,13 @@ export async function settleTitles(db,now){
     // Existing rulers keep their estates. Old pending ordinary sieges only
     // count as ordinary battles, even if an older client sent a prize.
     db.prepare('UPDATE castle_events SET prize=NULL WHERE awarded=0 AND prize IS NOT NULL AND prize<>destination AND returned<=?').bind(now),
+    // Recheck the actual commander on return, including sieges already in flight.
+    // Undo an ineligible breach so the seat can still be challenged.
+    db.prepare(`UPDATE castle_events SET prize=NULL,hp=hp+damage,damage=0
+      WHERE ${due} AND NOT EXISTS (
+        SELECT 1 FROM json_each(?) seat JOIN json_each(seat.value) home
+        WHERE seat.key=castle_events.prize AND home.value=(${mainCounty('castle_events.commander')})
+      )`).bind(now,eligibleHomes),
     db.prepare(`WITH succession AS (SELECT prize,returned FROM castle_events WHERE ${due}),
       recalls AS (
         SELECT d.id,min(s.returned) AS atTime FROM deployments d

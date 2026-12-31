@@ -9,8 +9,7 @@ import {spyPlan} from '../shared/buildings.mjs'
 const start=50000,count='Centre · Count',king='Elk · King'
 const own=(data,key='Centre')=>data.cities.find(c=>c.mine&&c.county===key)
 const challenge={castle:'siege',destination:count,target:1,quantity:15,kind:'cavalry'}
-function setup(){
-  const db=database()
+function setup(db=database()){
   for(const [i,p] of ['a','b','c','d'].entries()){
     db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('Centre',?,?,?,100)").bind(p,i+1,'Fort '+p).run()
     for(const [kind,n] of [['cavalry',40],['cannons',4],['scouts',1]]){
@@ -179,4 +178,49 @@ test('A vacant fortress retains wall damage at that specific holding and sends a
   assert.equal(own(await api('b',finish),count).castle.hp,100)
   assert.equal((await api('b',finish,count)).battles.length,0)
   assert.equal(own(await api('a',finish)).castle.hp,100)
+})
+
+test('Only the main city qualifies a claimant, even when marching from a local second city',async()=>{
+  const db=database(),api=setup(db)
+  db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('Tioga','a',1,'Home',50)").bind().run()
+  const away=await api('a',start,{...challenge,home:'Centre',mainCity:'Centre'},409)
+  assert.match(away.error,/Centre County/)
+  const regional=await api('a',start,{...challenge,destination:king,region:1},409)
+  assert.match(regional.error,/Central region/)
+  assert.equal(own(await api('a',start)).troops.cavalry,40)
+  const west=await api('a',start,{...challenge,destination:'Pike · King'})
+  assert.ok(own(await api('a',west.battle.returned),'Pike · King'))
+  await api('a',west.battle.returned,{...challenge,destination:'Pike · Count'},409)
+  const blocked=await api('b',west.battle.returned,{...challenge,destination:'Elk · Count'},409)
+  assert.match(blocked.error,/Elk County/)
+})
+
+test('Only an eligible leader can rally for a title, but allies from elsewhere can join',async()=>{
+  const db=database(),api=setup(db)
+  db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('Tioga','b',1,'Home',50)").bind().run()
+  const t=(await api('a',start,challenge)).battle.returned
+  const {guild}=await api('b',t,{guild:'create',name:'Valley'})
+  await api('c',t,{guild:'join',code:guild.code})
+  const order={guild:'rally',kind:'cavalry',quantity:10,destination:count,target:1}
+  assert.match((await api('b',t,order,409)).error,/Centre County/)
+  const id=crypto.randomUUID()
+  await api('c',t,{...order,id})
+  await api('b',t,{...order,rally:id})
+  const launch={castle:'siege',rally:id,destination:count,target:1}
+  await api('b',t,launch,409)
+  const siege=await api('c',t,launch)
+  assert.ok(own(await api('c',siege.battle.returned),count))
+  assert.equal(own(await api('b',siege.battle.returned),count),undefined)
+})
+
+test('An ineligible pending claim cannot transfer a seat or lock out a local challenger',async()=>{
+  const db=database(),api=setup(db)
+  const {battle}=await api('a',start,challenge)
+  await api('a',battle.returned-1)
+  db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('York','a',1,'Home',50)").bind().run()
+  const returned=await api('a',battle.returned)
+  assert.equal(own(returned,count),undefined)
+  assert.equal(returned.community.world.some(e=>e.kind==='title'),false)
+  const next=await api('b',battle.returned,challenge)
+  assert.ok(own(await api('b',next.battle.returned),count))
 })

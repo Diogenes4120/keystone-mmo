@@ -22,6 +22,7 @@ const townHall=(()=>{
     const badge=el('mapGold')
     badge.hidden=!city
     badge.textContent=city?fmt(city.treasury.balance)+' Gold':''
+    el('openHall').hidden=!city
     el('openHall').title=city?'City Center · Town Hall Lv. '+city.treasury.level+' · +'+fmt(city.treasury.rate)+' Gold/h':'View buildings'
     const rates=freightGoods.map((g,i)=>city?.rates[g]??base[i])
     el('rateTitle').textContent=city&&Object.values(city.upkeep).some(Boolean)?'Net per hour':'Per hour'
@@ -166,11 +167,11 @@ const townHall=(()=>{
       '<span><img width="40" alt="" src="'+v.key+'.webp">'+shippingPanel.vehicles[v.key].name+'</span><b>'+shippingPanel.vehicles[v.key].capacity+' units per trip</b>':
       '<span>'+item(v.hall?'Gold':v.key)+(v.hall?'Gold':v.key)+' per hour</span><b>'+fmt(v.rate)+(v.max?'':' <span class="advance">→</span> '+fmt(v.next))+'</b>'
     el('construction').innerHTML=v.max?'<p>Maximum level reached.</p>':
-      '<div class="hallSub"><h4>'+(paid?'Paid':v.ship||v.yard?'Build cost':'Upgrade cost')+'</h4><span>'+(city?(paid?'Paid':'Need')+' / In stock':'Materials')+'</span></div>'+
+      '<div class="hallSub"><h4>'+(paid?'Paid':v.ship||v.yard?'Build cost':'Upgrade cost')+'</h4><span>In stock / '+(paid?'Paid':'Needed')+'</span></div>'+
       v.cost.map(c=>{
-        const lack=city&&!v.end&&c.amount>balance(city,c.name)
-        return '<div class="material"><span>'+item(c.name)+c.name+'</span><span><b class="'+(lack?'missing':'')+'">'+fmt(c.amount)+'</b>'+
-          (city?' / '+fmt(balance(city,c.name)):'')+'</span></div>'
+        const available=balance(city,c.name)
+        const lack=!paid&&available<c.amount
+        return '<div class="material"><span>'+item(c.name)+c.name+'</span><span><b class="'+(lack?'missing':'')+'">'+fmt(available)+'</b> / '+fmt(c.amount)+'</span></div>'
       }).join('')
     if(v.watch)el('construction').insertAdjacentHTML('afterbegin','<div class="watchDetail"><b>'+watchDetails[intelligenceTier(v.level,v.skill)]+'</b><p>Scouting '+v.skill+'/10 adds '+(v.skill*4)+'s. Keep scouts in the field reserve or garrison for earlier, more precise warnings.</p><p>Each upgrade adds 5s, up to the full march. The Mayor’s Desk alerts you and your guild.</p></div>')
     upgrade.disabled=saving||(city?!v.canStart:full()||(!rows&&!failed))
@@ -197,6 +198,7 @@ const townHall=(()=>{
   function paint(){
     if(!dialog.open||!province)return
     const city=owner()
+    if(!city){dialog.close();return}
     councilPanel.holding(city)
     const gold=el('goldBalance')
     gold.hidden=!city
@@ -251,7 +253,8 @@ const townHall=(()=>{
     const group=id===watchName?el('watchList'):isShip(id)?el('navalList'):id===townHallName?el('treasuryList'):id===castleName?el('castleList'):id===store?el('storageList'):workshops[id]?el('yardList'):list
     group.append(row)
   }
-  el('openHall').onclick=()=>{
+  function openCenter(){
+    if(!owner()||dialog.open)return
     army.reset()
     selected=townHallName
     clearMessage()
@@ -261,6 +264,7 @@ const townHall=(()=>{
     paint()
     shippingPanel.refresh()
   }
+  el('openHall').onclick=openCenter
   el('hallBack').onclick=()=>{
     dialog.classList.remove('showDetail')
     cards.get(selected).firstElementChild.focus()
@@ -309,7 +313,11 @@ const townHall=(()=>{
     resourceRates()
   })
   return {
-    openEstate(p,key){province={...p,name:key,seat:seatRole(key)};el('openHall').click()},
+    openEstate(p,key){
+      if(dialog.open||!rows?.some(c=>c.mine&&c.county===key))return
+      province={...p,name:key,seat:seatRole(key)}
+      openCenter()
+    },
     select(p){province=p;resourceRates()},
     sync(cities){rows=cities;failed=!cities;resourceRates();paint()},
     unavailable(){failed=true;paint()}

@@ -1,3 +1,4 @@
+import {challengeRestriction} from './titles.mjs'
 import {canFight} from './pacts.mjs'
 import {balancesFor,versionGuard} from './storage.mjs'
 import {combatTypes,freeSlots,isShip,supplyWarning,escortReady,spyPlan} from '../shared/buildings.mjs'
@@ -82,6 +83,10 @@ export async function guildAction(db,player,body,now,counties,travel){
     if(!dst.castle.hp)return {error:'The castle is already breached.'}
     const existing=orders.results.find(d=>d.rally===d.id&&!d.returned&&d.destination===destination&&d.target===target)
     if((body.rally??null)!==(existing?.id??null))return {error:'The rally changed. Review current orders.'}
+    if(!existing&&counties.get(destination).seat){
+      const error=await challengeRestriction(db,player,destination)
+      if(error)return {error}
+    }
     rally=existing?.id??id
     expires=existing?.expires??now+1800
   }

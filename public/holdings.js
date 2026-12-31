@@ -133,10 +133,13 @@ const holdingsPanel=(()=>{
         add('Mayor’s Desk',()=>mayorsDesk.open(0,estate))
       }else if(target?.ally)add('Defend',()=>guildPanel.open('defend',target))
       else if(data){
-        add('Attack holding',()=>siegePanel.open(target,null,estate))
+        const restriction=councilPanel.titleRule(estate)
+        if(restriction)note=(target?'Held by '+target.ruler:'Vacant')+' · '+restriction
+        else add('Attack holding',()=>siegePanel.open(target,null,estate))
         if(target){
           add('Spy',()=>spyPanel.open(target))
-          add('Rally',()=>guildPanel.open('rally',target))
+          const rally=data.guild?.orders.find(o=>o.id===o.rally&&!o.returned&&o.destination===estate)
+          if(!restriction||rally)add('Rally',()=>guildPanel.open('rally',target))
         }
       }
       if(!target)add('View yields',showYields)

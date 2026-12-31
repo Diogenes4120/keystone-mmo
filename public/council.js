@@ -208,5 +208,6 @@ const councilPanel=(()=>{
     el('bankOpen').textContent='Treasury · '+fmt(m.bank)+' Gold'
     paint()
   }
-  return {sync,open,holding,block}
+  const titleRule=seat=>titleRestriction(atlas,people().find(p=>p.mine)?.county,seat)
+  return {sync,open,holding,block,titleRule}
 })()

@@ -37,7 +37,7 @@
 .countyFoot{border-top:1px solid #c2a064;padding:17px 23px;min-height:88px}
 .countyFoot b{font:500 1.4rem Source,serif;color:var(--gold);overflow-wrap:anywhere}
 #siteActions{gap:7px}
-#siteActions button{min-width:92px;white-space:nowrap;height:42px}
+#siteActions button{display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;min-width:92px;white-space:nowrap;min-height:42px}
 #siteActions button:first-child,#guild form button:not(:disabled),#guildTargets button[aria-pressed=true]{background:linear-gradient(#f9dfa2,#deaf64);color:#172733;border-color:#f8d490}
 #guild{width:min(500px,94vw)}
 .guildBar{position:sticky;top:0;padding:17px;background:#142e38;border-bottom:1px solid var(--line);z-index:1}
@@ -74,7 +74,7 @@
  #holdings button{width:clamp(58px,min(20vw,12dvh),103px)}
  #holdings button span{padding:4px 6px;font-size:clamp(.64rem,2.78vw,.82rem);max-width:25vw}
  #exits button{font-size:clamp(.69rem,3.09vw,.92rem);padding:7px 5px}
- #siteActions button{min-width:78px;font-size:.83rem;padding:8px 12px}
+ #siteActions button{min-width:78px;font-size:.83rem;padding:3px 12px}
  #guildBody{padding:12px 14px}
  #guildTab svg,#home svg,#mayor svg{display:none}
  .brand{font-size:1rem;gap:4px}nav{margin-left:6px}

@@ -1,5 +1,7 @@
 .cityTools{display:grid;grid-template-columns:.95fr 1.05fr;gap:7px;margin-top:7px}
 .cityTools button{white-space:nowrap}
+#openHall[hidden]{display:none}
+#openHall[hidden]+#transport{grid-column:1/-1}
 #openHall,.cityTools #transport{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;width:auto;padding:0 5px;height:47px;border:1px solid #829d9d77;border-radius:6px;background:#1c3844;font-size:.88rem;font-weight:700}
 #openHall{background:linear-gradient(135deg,#32434a,#21353c);border-color:#bd9e64ac;color:var(--gold)}
 #openHall svg{height:25px;width:25px}
