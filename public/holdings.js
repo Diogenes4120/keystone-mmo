@@ -124,7 +124,8 @@ const holdingsPanel=(()=>{
       const {king}=layout.standing
       const region=['Western','Central','Eastern'][p.region]
       title=picked==='Count'?'Count of '+p.name:'King of the '+region+' Region'
-      const status=guest?'Sign in to see the ruler':!data?'Loading…':target?.mine?'Your estate':target?'Held by '+target.ruler:'Vacant · Capture this holding'
+      const {guards}=neutralFort(picked)
+      const status=guest?'Sign in to see the ruler':!data?'Loading…':target?.mine?'Your estate':target?'Held by '+target.ruler:'Vacant · Starts with '+(guards.infantry+guards.cannons)+' neutral guards'
       note=status+' · '+(picked==='Count'?'Half cannon upkeep · +2.5% land speed':'Free cannon upkeep · +5% land speed')
       if(target?.mine){
         add('City Center',()=>townHall.openEstate(p,estate))
@@ -188,7 +189,7 @@ const holdingsPanel=(()=>{
       const reason=councilPanel.block(target)
       if(reason&&!target?.ally){
         for(const b of actions.children)if(['Attack','Attack holding','Spy','Loot','Rally'].includes(b.textContent))b.remove()
-        note=reason
+        if(!estate||!councilPanel.titleRule(estate))note=reason
       }else if(target?.relation==='war')note='At war · '+note
       if(target)add('Message',()=>councilPanel.open('letters',target.contact))
       if(target||reason)add('Diplomacy',()=>councilPanel.open('pacts',target?.contact))

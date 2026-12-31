@@ -90,7 +90,7 @@ function createBarracks({el,owner,full,duration,fmt,item,submit,isSaving,refresh
     box.innerHTML=line(waiting?'Pending /h':'Upkeep /h',Object.values(demand))+
       (projected?line('New net /h',forecast):'')
     const warning=supplyWarning(city,selected)
-    if(warning||projected&&deficit)box.innerHTML+='<small>'+(warning||'Upkeep will draw from storage. If supplies run out, new missions pause.')+'</small>'
+    if(warning||projected&&deficit)box.innerHTML+='<small>'+(warning||'Upkeep will draw from storage. If supplies run out, affected missions pause and local defenders lose 25% strength.')+'</small>'
   }
   function quote(){
     const city=owner(),built=city?.barracks,end=city?.pending.barracks,active=city?.training

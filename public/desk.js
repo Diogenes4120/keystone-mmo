@@ -19,9 +19,11 @@ const mayorsDesk=(()=>{
     const expense=used.length?heading('Army upkeep','Supplies used')+
       '<div class="productionGrid">'+used.map(g=>'<div>'+icon(g)+g+'<b>−'+fmt(report.upkeep[g])+'</b></div>').join('')+
       '</div><p class="deskNote">Includes this city’s garrison, field reserve and troops away on missions.</p>':''
+    const shortage=report.day===report.today?fortSupplyNotice(state?.cities.find(c=>c.mine&&c.county===report.county)?.castle):''
     const {earned,spent,balance}=report.gold
     return '<div class="goldReport"><div><i class="coin" aria-hidden="true"></i><b>Gold treasury</b><strong>'+fmt(balance)+' Gold</strong></div>'+
       '<div><span>Earned <b>+'+fmt(earned)+'</b></span><span>Spent <b>'+fmt(spent)+'</b></span></div></div>'+
+      (shortage?'<p class="deskNote">'+html(shortage)+'</p>':'')+
       heading('Daily production',fmt(total)+' units')+
       '<div class="productionGrid">'+freightGoods.map(g=>'<div>'+icon(g)+g+'<b>+'+fmt(report.output[g])+'</b></div>').join('')+
       '</div><p class="deskNote">Goods produced locally before spending or shipping. Imports are listed under Trade.</p>'+expense

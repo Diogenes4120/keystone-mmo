@@ -1,13 +1,14 @@
 import {atlas} from '../shared/map.mjs'
-import {cityProvinces,titleRestriction} from '../shared/routes.mjs'
+import {cityProvinces,titleRestriction,titleWait} from '../shared/routes.mjs'
 
 // Match the profile's earliest founding, with rowid breaking ties. Estates never qualify.
 const mainCounty=player=>`SELECT county FROM cities WHERE player=${player} AND instr(county,' · ')=0
   ORDER BY founded,rowid LIMIT 1`
-export async function challengeRestriction(db,player,holding){
-  const {results:[home]}=await db.prepare(`SELECT (${mainCounty('?')}) AS county,
-    EXISTS(SELECT 1 FROM cities WHERE player=? AND county LIKE '% · King') AS king`).bind(player,player).all()
-  return titleRestriction(atlas,home.county,holding,home.king)
+export async function challengeRestriction(db,player,holding,now){
+  const {results:[home]}=await db.prepare(`SELECT county,founded,
+    EXISTS(SELECT 1 FROM cities WHERE player=? AND county LIKE '% · King') AS king
+    FROM cities WHERE player=? AND instr(county,' · ')=0 ORDER BY founded,rowid LIMIT 1`).bind(player,player).all()
+  return titleRestriction(atlas,home?.county,holding,home?.king,now-(home?.founded??now))
 }
 
 // Pass the same map rules to the transaction that awards titles.
@@ -43,7 +44,9 @@ async function settleClaim(db,id){
       WHERE ${due} AND (NOT EXISTS (
         SELECT 1 FROM json_each(?) seat JOIN json_each(seat.value) home
         WHERE seat.key=castle_events.prize AND home.value=(${mainCounty('castle_events.commander')})
-      ) OR EXISTS (SELECT 1 FROM cities c WHERE c.player=castle_events.commander AND
+      ) OR NOT EXISTS (SELECT 1 FROM cities home WHERE home.player=castle_events.commander
+        AND instr(home.county,' · ')=0 AND home.founded+${titleWait}<=castle_events.happened)
+      OR EXISTS (SELECT 1 FROM cities c WHERE c.player=castle_events.commander AND
         (c.county LIKE '% · King' OR (c.county LIKE '% · Count' AND castle_events.prize LIKE '% · Count'))))`).bind(id,eligibleHomes),
     db.prepare(`${succession}, recalls AS (
         SELECT d.id,min(s.returned) AS atTime FROM deployments d

@@ -84,7 +84,7 @@ export async function guildAction(db,player,body,now,counties,travel){
     const existing=orders.results.find(d=>d.rally===d.id&&!d.returned&&d.destination===destination&&d.target===target)
     if((body.rally??null)!==(existing?.id??null))return {error:'The rally changed. Review current orders.'}
     if(!existing&&counties.get(destination).seat){
-      const error=await challengeRestriction(db,player,destination)
+      const error=await challengeRestriction(db,player,destination,now)
       if(error)return {error}
     }
     rally=existing?.id??id

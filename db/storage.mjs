@@ -1,7 +1,7 @@
 import {fights,stolen} from './convoy-sql.mjs'
 import {atlas} from '../shared/map.mjs'
 import {createTravel,convoySize,freightGoods,hourlyRates,cityProvinces,titleBonus,seatRole} from '../shared/routes.mjs'
-import {populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
+import {populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,fortShortages,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
 
 const workerBonus=.002
 export const productionFactor=(good,civic,bonus=workerBonus)=>civic?1+bonus*civic.workers[good]+.05*civic.research[['Grain','Fish'].includes(good)?'Agriculture':'Industry']:1
@@ -387,7 +387,8 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   castle.shipFree=Math.max(0,castle.shipCapacity-castle.shipCount-shipIncoming)
   castle.occupied=total(defenders)-castle.shipCount
   castle.free=Math.max(0,castle.capacity-castle.occupied-incoming)
-  Object.assign(castle,garrisonDefense(defenders,castle.hp>0))
+  castle.shortages=fortShortages(stock,rates,upkeep)
+  Object.assign(castle,garrisonDefense(defenders,castle.hp>0,castle.shortages,stationed))
   treasury.minted=Math.floor(treasury.minted+1e-9)
   treasury.balance=(now>=goldStart?10:0)+treasury.minted+treasury.sales-treasury.spent
   const availableFleet={wagon:fleet.wagon-busyFleet.wagon,caravel:fleet.caravel-busyFleet.caravel}

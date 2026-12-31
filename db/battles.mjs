@@ -1,5 +1,5 @@
 import {freightGoods,seatRole} from '../shared/routes.mjs'
-import {safeCapacity,carryPerUnit,wallStrength,siegePower,watchSkill,warningSeconds,intelligenceTier} from '../shared/buildings.mjs'
+import {safeCapacity,carryPerUnit,neutralFort,siegePower,watchSkill,warningSeconds,intelligenceTier} from '../shared/buildings.mjs'
 import {inventory,archiveSql,versionGuard} from './storage.mjs'
 import {settleTitles} from './titles.mjs'
 
@@ -25,6 +25,7 @@ export function fight(e,src,dst){
   const defenders=Object.entries(dst.castle.stationed).filter(([,n])=>n)
     .map(([kind,quantity])=>({county:e.destination,slot:e.target,side:'local',kind,quantity,duty:null}))
     .concat(dst.alliedUnits)
+    .concat(Object.entries(dst.guards||{}).filter(([,n])=>n).map(([kind,quantity])=>({kind,quantity,side:'neutral'})))
   const {defense,hp:before}=dst.castle
   // A repaired wall stops a follow-up looting party. An earlier breach
   // removes the multiplier for any army reaching the same target later.
@@ -60,14 +61,22 @@ export function fight(e,src,dst){
       if(!remaining)break
     }
   }
+  // Only player losses enter the battle_losses trigger. Neutral attrition
+  // stays in the seat history, even after a player captures this holding.
+  const neutral=defenseLoss.filter(u=>u.side==='neutral'&&u.quantity)
   const outcome={blocked,capacity,attackLost:total(attackLoss),defenseLost:total(defenseLoss),
     survivors:total(survivors),returning:survivors.map(u=>u.duty),
-    fallen:[...attackLoss,...defenseLoss].filter(u=>u.quantity)}
+    fallen:[...attackLoss,...defenseLoss].filter(u=>u.quantity&&u.side!=='neutral')}
+  if(dst.guards){
+    outcome.guards={...dst.guards}
+    outcome.guardLosses=neutral
+    for(const u of neutral)outcome.guards[u.kind]-=u.quantity
+  }
   return {hp,damage,defense,wiped,prize:title&&won?e.destination:null,outcome,
     haul:Object.keys(manifest).length?JSON.stringify(manifest):null}
 }
 
-const snapshot=`SELECT ${archiveSql} AS archive FROM cities c WHERE c.county=? AND c.slot=?`
+const snapshot=`SELECT c.player,${archiveSql} AS archive FROM cities c WHERE c.county=? AND c.slot=?`
 const check=alias=>`EXISTS(SELECT 1 FROM cities ${alias} WHERE ${alias}.county=? AND ${alias}.slot=? AND ${versionGuard(alias)})`
 // Process the earliest outstanding impact before any new order. Offline time,
 // simultaneous landings and retries all follow the same clock and tie-break.
@@ -81,11 +90,15 @@ export async function settleBattles(db,now){
     const [a,d]=await db.batch([db.prepare(snapshot).bind(e.origin,e.sender),db.prepare(snapshot).bind(e.destination,e.target)])
     const src=inventory(a.results[0].archive,e.impact)
     const vacant=!d.results.length
-    let dst
-    if(vacant){
-      const {results:[wall]}=await db.prepare(`SELECT min(hp) AS hp FROM castle_events WHERE destination=? AND settled=1`).bind(e.destination).all()
-      dst={castle:{hp:wall.hp??wallStrength(1),defense:0,stationed:{}},alliedUnits:[]}
-    }else dst=inventory(d.results[0].archive,e.impact)
+    let dst=vacant?null:inventory(d.results[0].archive,e.impact)
+    if(vacant||!d.results[0].player){
+      // A relinquished estate starts a fresh watch. Count only attrition
+      // since its latest transfer and retain the physical castle if built.
+      const {results:[last]}=await db.prepare(`SELECT hp,CASE WHEN awarded=0 THEN json_extract(outcome,'$.guards') END AS guards
+        FROM castle_events WHERE destination=? AND target=1 AND settled=1
+        ORDER BY COALESCE(impact,happened) DESC,rowid DESC LIMIT 1`).bind(e.destination).all()
+      dst=neutralFort(seatRole(e.destination),last?.hp,last?.guards?JSON.parse(last.guards):null,dst)
+    }
     const r=fight(e,src,dst)
     const query=`UPDATE castle_events SET defense=?,hp=?,damage=?,wiped=?,prize=?,haul=?,outcome=?,settled=1
       WHERE id=? AND settled=0 AND ${check('src')} AND ${vacant?'NOT EXISTS(SELECT 1 FROM cities WHERE county=?)':check('dst')}`

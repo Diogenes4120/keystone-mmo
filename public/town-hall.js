@@ -132,7 +132,9 @@ const townHall=(()=>{
     el('wallState').classList.toggle('breach',!c.hp)
     el('wallHealth').textContent=fmt(c.hp)+' / '+fmt(c.maxHp)+' HP'
     el('wallFill').style.width=(c.hp/c.maxHp*100)+'%'
-    el('wallBonus').textContent=fmt(c.base)+' × '+c.multiplier+' = '+fmt(c.defense)
+    el('wallBonus').textContent=fmt(c.base)+' × '+c.multiplier+(c.base*c.multiplier===c.defense?' = ':' ≈ ')+fmt(c.defense)
+    el('wallSupply').textContent=fortSupplyNotice(c)
+    el('wallSupply').hidden=!el('wallSupply').textContent
     el('wallRoster').textContent=c.home+' ready · '+c.occupied+' in fort · '+c.away+' away'+(c.incoming?' · '+c.incoming+' inbound':'')
     if(c.shipCapacity)el('wallRoster').textContent+= ' · Ships '+c.shipCount+'/'+c.shipCapacity+' berthed'
     if(city?.pending.sortie)el('wallRoster').insertAdjacentHTML('beforeend',' · Return in <span data-finish="'+city.pending.sortie+'">'+duration(city.pending.sortie-shippingPanel.now())+'</span>')

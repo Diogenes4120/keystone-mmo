@@ -2,8 +2,8 @@ import {challengeRestriction} from './titles.mjs'
 import {canFight} from './pacts.mjs'
 import {freightGoods} from '../shared/routes.mjs'
 import {guildReads} from './guild.mjs'
-import {siegeSetup,wallStrength,repairCost,spyPlan,combatTypes,supplyWarning,siegePower,escortReady} from '../shared/buildings.mjs'
-import {balancesFor,versionGuard} from './storage.mjs'
+import {siegeSetup,neutralFort,repairCost,spyPlan,combatTypes,supplyWarning,siegePower,escortReady} from '../shared/buildings.mjs'
+import {archiveSql,inventory,balancesFor,versionGuard} from './storage.mjs'
 
 // Lock the marching party at departure. The target is sampled again at impact.
 // A single event records troop commitments and both sides of any transfer.
@@ -46,7 +46,7 @@ export async function castleAction(db,player,body,now,travel,counties){
   if((body.prize!=null&&body.prize!==title)||(title&&(target!==1||action!=='siege')))
     return {error:'Attack the Count or King holding itself to win its title.'}
   if(title){
-    const error=await challengeRestriction(db,player,title)
+    const error=await challengeRestriction(db,player,title,now)
     if(error)return {error}
   }
   const [src,other]=await balancesFor(db,player,county,now,destination,target)
@@ -56,7 +56,7 @@ export async function castleAction(db,player,body,now,travel,counties){
   if(vacant){
     const {results:[wall]}=await db.prepare(`SELECT count(*) AS version,min(hp) AS hp
       FROM castle_events WHERE destination=? AND target=1`).bind(title).all()
-    dst={version:wall.version,castle:{hp:wall.hp??wallStrength(1),defense:0}}
+    dst={version:wall.version,castle:{hp:wall.hp??neutralFort(counties.get(title).seat).castle.hp,defense:0}}
   }
   let impact=null,force=null
   let hp=dst.castle.hp,attack=0,returned=now,stone=0,lumber=0
@@ -80,6 +80,16 @@ export async function castleAction(db,player,body,now,travel,counties){
       units=orders.results.filter(d=>d.rally===rally&&!d.returned&&d.destination===destination&&d.target===target)
       if(!units.some(d=>d.id===rally&&d.mine&&d.origin===county))return {error:'Only the rally leader can launch an open siege.'}
       if(units.some(d=>d.kind==='cannons'&&!d.escort))return {error:'Recall unescorted cannons and send them with escorts.'}
+      // Upkeep continues while a rally assembles. Recheck each contributing
+      // city at departure without disclosing allies' supplies to the leader.
+      const {results}=await db.prepare(`SELECT c.county,c.slot,${archiveSql} AS archive FROM cities c
+        WHERE EXISTS(SELECT 1 FROM deployments d WHERE d.rally=? AND d.origin=c.county
+          AND d.sender=c.slot AND d.recalled IS NULL AND d.expires>?)`).bind(rally,now).all()
+      for(const row of results){
+        const city=inventory(row.archive,now)
+        if(units.some(d=>d.origin===row.county&&d.sender===row.slot&&supplyWarning(city,d.kind)))
+          return {error:'A rally force is short on supplies. Resupply or recall it before launching.'}
+      }
       quantity=units.reduce((n,d)=>n+d.quantity*(d.escort?2:1),0)
     }
     for(const unit of units){

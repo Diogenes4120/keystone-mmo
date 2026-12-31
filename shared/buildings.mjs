@@ -150,9 +150,32 @@ export function escortReady(troops,kind,quantity){
 export function fieldPower(kind,escort){
   return combatTypes[kind].attack+(escort?troopTypes[escort].attack:0)
 }
-export function garrisonDefense(troops,intact){
-  const base=Object.entries(troops).reduce((v,[kind,n])=>v+n*fortStats(kind).defense,0)
-  return {base,multiplier:intact?2:1,defense:intact?2*base:base}
+// Only the home roster relies on this fort's supplies. Allied reinforcements
+// draw upkeep from their own cities and ships have no land upkeep.
+export function fortShortages(stock,rates,upkeep){
+  return ['Fish','Grain','Iron','Lumber'].filter(g=>stock[g]===0&&upkeep[g]>rates[g])
+}
+export function shortFor(kind,shortages=[]){
+  if(isShip(kind))return false
+  const inputs=kind==='cannons'?['Iron','Lumber']:['Fish','Grain']
+  return inputs.some(g=>shortages.includes(g))
+}
+export function garrisonDefense(troops,intact,shortages=[],local=troops){
+  const base=Object.entries(troops).reduce((v,[kind,n])=>{
+    const penalty=shortFor(kind,shortages)?(local[kind]||0)*.25:0
+    return v+(n-penalty)*fortStats(kind).defense
+  },0)
+  const multiplier=intact?2:1
+  return {base,multiplier,defense:Math.floor(multiplier*base)}
+}
+
+// Neutral guards belong to a vacant seat and never join a player's roster.
+export function neutralFort(role,hp,remaining,estate){
+  const level=role==='King'?4:1
+  const guards=remaining??{infantry:level*20,cannons:level*5}
+  const castle=estate?.castle??{level,hp:hp??wallStrength(level),defense:0,stationed:{}}
+  const militia=garrisonDefense(guards,castle.hp>0)
+  return {version:estate?.version,guards,castle:{...castle,defense:castle.defense+militia.defense},alliedUnits:estate?.alliedUnits??[]}
 }
 
 export function siegePower(contingents,defense,hp,level=1){
@@ -169,7 +192,10 @@ export function siegePower(contingents,defense,hp,level=1){
   const light=contingents.reduce((n,d)=>n+(combatTypes[d.kind].wall?0:fieldPower(d.kind)*d.quantity),0)
   const resistance=Math.min(.5,Math.max(0,level-5)*.025)
   const assault=Math.floor((attack-defense)*(1-resistance*light/attack)+1e-9)
-  return {attack,damage:Math.min(hp,assault+artillery)}
+  // Damage can accumulate, but breaking the final point against a
+  // standing garrison requires a 20% advantage even with massed guns.
+  const limit=hp>0&&attack*5<defense*6?hp-1:hp
+  return {attack,damage:Math.min(limit,assault+artillery)}
 }
 
 // Safe storage is measured in whole units per resource, even when nearly empty.

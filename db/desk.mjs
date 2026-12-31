@@ -100,9 +100,9 @@ export async function cityDesk(db,player,now,params,counties){
     .bind(player,start,end,now,player,county,city.slot,county,county,city.slot,player,county,city.slot,player).all()
   for(const battle of battles){
     if(battle.outcome){
-      const {blocked,capacity,attackLost,defenseLost,survivors,fallen}=JSON.parse(battle.outcome)
+      const {blocked,capacity,attackLost,defenseLost,survivors,fallen,guardLosses=[]}=JSON.parse(battle.outcome)
       const losses={attack:{},defense:{}}
-      for(const {side,kind,quantity} of fallen){
+      for(const {side,kind,quantity} of [...fallen,...guardLosses]){
         const line=losses[side==='attack'?'attack':'defense']
         line[kind]=(line[kind]||0)+quantity
       }

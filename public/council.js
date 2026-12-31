@@ -209,7 +209,12 @@ const councilPanel=(()=>{
     paint()
   }
   const holds=role=>data?.cities.some(c=>c.mine&&c.role===role)
-  const titleRule=seat=>titleRestriction(atlas,people().find(p=>p.mine)?.county,seat,holds('King'))
+  function titleRule(seat){
+    const home=data?.cities.find(c=>c.mine&&!c.role)
+    const age=home?.founded==null?0:data.now-home.founded
+    const reason=titleRestriction(atlas,people().find(p=>p.mine)?.county,seat,holds('King'),age)
+    return reason&&home?.founded&&age<titleWait?reason+' Opens '+time(home.founded+titleWait)+'.':reason
+  }
   const crownNotice=seat=>seatRole(seat)==='King'&&holds('Count')?' Winning the crown releases your Count estate.':''
   return {sync,open,holding,block,titleRule,crownNotice}
 })()

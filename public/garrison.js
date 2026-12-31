@@ -1,3 +1,10 @@
+function fortSupplyNotice(fort){
+  if(!fort?.shortages?.length)return ''
+  const types=[]
+  if(shortFor('infantry',fort.shortages))types.push('soldiers')
+  if(shortFor('cannons',fort.shortages))types.push('cannons')
+  return 'Short on '+fort.shortages.join(' and ')+'. Local '+types.join(' and ')+' defend at 75% strength until resupplied.'
+}
 // Siege and guild orders use the same one-for-one escort rule.
 function escortChoice(prefix,src,kind,n,busy){
   const box=document.getElementById(prefix+'Cover'),select=document.getElementById(prefix+'Escort')
@@ -49,12 +56,12 @@ const guardPanel=(()=>{
     send.disabled=busy||!valid
     send.textContent=busy?'Saving…':station?'Station':'Withdraw'
     if(feedback.textContent)return
-    const delta=n*fortStats(kind).defense*fort.multiplier*(station?1:-1)
+    const delta=n*fortStats(kind).defense*(shortFor(kind,fort.shortages) ? .75 : 1)*(station?1:-1)
     feedback.textContent=!max?station?
       (isShip(kind)?(!fort.shipFree?'All ship berths are occupied or reserved.':'Build a warship in City Center or wait for its return.'):!fort.free?'No free slots. Withdraw a unit or upgrade your castle.':'No field troops of this type. Train more or wait for their return.'):
       'None of your troops of this type are stationed here.':
       !valid?'Enter a quantity from 1 to '+max+'.':
-      'Fort defense   '+fort.defense+' → '+(fort.defense+delta)+'   ·   '+max+' available'
+      'Fort defense   '+fort.defense+' → '+Math.floor((fort.base+delta)*fort.multiplier)+'   ·   '+max+' available'
   }
   function paint(){
     if(!dialog.open)return
@@ -66,6 +73,8 @@ const guardPanel=(()=>{
     el('guardBerths').hidden=!f.shipCapacity
     el('guardBerths').textContent='Ship berths · '+f.shipCount+' / '+f.shipCapacity+(f.shipIncoming?' · '+f.shipIncoming+' incoming':'')+' · +1 every 5 fort levels'
     el('guardPower').textContent=f.defense.toLocaleString()
+    el('guardSupply').textContent=fortSupplyNotice(f)
+    el('guardSupply').hidden=!el('guardSupply').textContent
     el('guardBoost').textContent=f.multiplier===2?'2×':'1× · Breached'
     const allies=el('guardAllies')
     allies.hidden=!f.guests&&!f.incoming
@@ -81,6 +90,7 @@ const guardPanel=(()=>{
       btn.setAttribute('aria-label',combatTypes[k].name+', '+c.troops[k]+' field, '+f.stationed[k]+' in fort, '+f.deployed[k]+' away')
     }
     const unit=combatTypes[kind],stats=fortStats(kind)
+    if(shortFor(kind,f.shortages))stats.defense*=.75
     el('guardStats').innerHTML='<span>Field <b>'+unit.attack+' ATK · '+unit.defense+' DEF</b></span>'+
       '<span>Fort <b>'+stats.attack+' ATK · '+stats.defense+' DEF</b></span>'+
       (kind==='cannons'?'<small>Each field cannon needs one escort. Each stationed cannon gives '+stats.defense*f.multiplier+' defense here.</small>':'')

@@ -4,15 +4,17 @@ import {database} from './sqlite.mjs'
 import {transportApi} from '../db/transport.mjs'
 import {createTravel} from '../shared/routes.mjs'
 import {atlas} from '../shared/map.mjs'
-import {spyPlan} from '../shared/buildings.mjs'
+import {fight} from '../db/battles.mjs'
+import {spyPlan,neutralFort,siegePower,garrisonDefense} from '../shared/buildings.mjs'
 
-const start=50000,count='Centre · Count',king='Elk · King'
+const start=100000,count='Centre · Count',king='Elk · King'
 const own=(data,key='Centre')=>data.cities.find(c=>c.mine&&c.county===key)
-const challenge={castle:'siege',destination:count,target:1,quantity:15,kind:'cavalry'}
+const challenge={castle:'siege',destination:count,target:1,quantity:70,kind:'cavalry'}
+const coronation={...challenge,destination:king,quantity:260}
 function setup(db=database()){
   for(const [i,p] of ['a','b','c','d'].entries()){
     db.prepare("INSERT INTO cities(county,player,slot,name,founded) VALUES('Centre',?,?,?,100)").bind(p,i+1,'Fort '+p).run()
-    for(const [kind,n] of [['cavalry',40],['cannons',4],['scouts',1]]){
+    for(const [kind,n] of [['cavalry',100],['cavalry',100],['cavalry',100],['cavalry',40],['cannons',4],['scouts',1]]){
       db.prepare("INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount) VALUES(?,'Centre',?,?,?,100,1,?,'Iron',0,'Grain',0)")
         .bind(crypto.randomUUID(),i+1,kind,n,100+n).run()
     }
@@ -52,7 +54,7 @@ test('Only attacking the actual Count estate awards it. Ownership and bonuses pa
   assert.equal(own(won).bonus,.025)
   assert.equal(own(won).upkeep.Iron,2)
   assert.equal(own(won).upkeep.Lumber,2)
-  assert.equal(own(won).upkeep.Grain,4.1)
+  assert.equal(own(won).upkeep.Grain,31.5)
   assert.ok((await api('a',end+3600,count)).output.Fish>0)
   await api('a',end+3600,{county:count,military:'barracks',quantity:1})
   await api('a',end+5000,{county:count,military:'infantry',quantity:1})
@@ -81,7 +83,7 @@ test('Only attacking the actual Count estate awards it. Ownership and bonuses pa
 test('King supersedes Count, removes only cannon upkeep, speeds wagon and scout travel, and leaves sea speed alone',async()=>{
   const api=setup(),net=createTravel(atlas)
   const t=(await api('a',start,challenge)).battle.returned
-  const march=(await api('a',t,{...challenge,destination:king})).battle
+  const march=(await api('a',t,coronation)).battle
   const end=march.returned
   assert.equal(march.arrives-t,60+spyPlan(net,'Centre',king,'cavalry',.025).seconds)
   assert.equal((await api('a',t,'Centre')).movements[0].destination,king)
@@ -98,7 +100,7 @@ test('King supersedes Count, removes only cannon upkeep, speeds wagon and scout 
   for(const name of [king,'Centre'])assert.equal(own(won,name).bonus,.05)
   assert.equal(own(won).upkeep.Iron,0)
   assert.equal(own(won).upkeep.Lumber,0)
-  assert.equal(own(won).upkeep.Fish,4.1)
+  assert.equal(own(won).upkeep.Fish,21.1)
   const send={origin:'Centre',destination:king,recipient:1,vehicle:'wagon',good:'Fish',amount:1}
   const {trips:[trip]}=await api('a',end,send)
   const duration=net.route('Centre',king,'wagon',.05).seconds
@@ -110,7 +112,7 @@ test('King supersedes Count, removes only cannon upkeep, speeds wagon and scout 
   const {intel}=await api('a',trip.homeAt,{origin:'Centre',destination:king,target:1,spy:'cavalry'})
   assert.equal(intel.active[0].observed-trip.homeAt,spyPlan(net,'Centre',king,'cavalry',.05).seconds)
   assert.equal(net.route('Erie','Crawford','caravel',.05).seconds,net.route('Erie','Crawford','caravel').seconds)
-  const takeover=await api('d',trip.homeAt+200,{...challenge,destination:king})
+  const takeover=await api('d',trip.homeAt+200,coronation)
   const lost=await api('a',takeover.battle.returned)
   assert.equal(own(lost).bonus,0)
   assert.equal(own(lost).upkeep.Iron,4)
@@ -128,7 +130,7 @@ test('A detected spy lost to scouts leaves no report or remaining mission. Survi
   assert.equal(intel.active[0].wiped,undefined)
   assert.equal((await api('a',end-1,'Centre')).movements[0].type,'spy')
   const after=await api('a',end)
-  assert.equal(own(after).troops.cavalry,39)
+  assert.equal(own(after).troops.cavalry,339)
   assert.equal(after.intel.reports.length,0)
   assert.equal((await api('a',end,'Centre')).reports.length,0)
   assert.equal((await api('a',end,'Centre')).movements.length,0)
@@ -153,10 +155,10 @@ test('An estate changing hands recalls allied guards, cancels open rallies and k
   const end=second.battle.returned
   const gained=await api('c',end)
   assert.equal(own(gained,count).castle.guests,0)
-  assert.equal(own(await api('b',end)).troops.cavalry,40)
+  assert.equal(own(await api('b',end)).troops.cavalry,340)
   assert.equal((await api('c',end,count)).battles.length,0)
   assert.ok(!(await api('d',end,'Centre')).movements.some(m=>m.type==='defend'))
-  assert.equal(own(await api('d',end+10)).troops.cavalry,38) // one lost defending, one still committed to a rally
+  assert.equal(own(await api('d',end+10)).troops.cavalry,338) // one lost defending, one still committed to a rally
   assert.equal(own(await api('d',end+10)).castle.away,1)
 })
 test('An ordinary city can be breached without ever awarding a title, even if its owner holds that title',async()=>{
@@ -174,17 +176,26 @@ test('An ordinary city can be breached without ever awarding a title, even if it
   assert.equal(own(ruler).bonus,.025)
   assert.equal(own(await api('a',other)).bonus,0)
 })
-test('A vacant fortress retains wall damage at that specific holding and sends a report on return',async()=>{
+test('Neutral casualties and wall damage persist and do not become player losses',async()=>{
   const api=setup()
-  const hit=(await api('a',start,{...challenge,quantity:4})).battle
+  const hit=(await api('a',start,{...challenge,quantity:56})).battle
   const report=(await api('a',hit.returned,'Centre')).battles[0]
   assert.equal(report.toName,count)
   assert.equal(report.outgoing,1)
   assert.equal(report.hp,60)
+  assert.equal(report.defense,520)
+  assert.equal(report.outcome.defenseLost,9)
+  assert.deepEqual(report.outcome.losses.defense,{infantry:7,cannons:2})
   assert.equal(report.prize,null)
   assert.equal(own(await api('a',hit.returned),count),undefined)
-  const finish=(await api('b',hit.returned,{...challenge,quantity:6})).battle.returned
-  assert.equal(own(await api('b',finish),count).castle.hp,100)
+  const finish=(await api('b',hit.returned,{...challenge,quantity:41})).battle.returned
+  const second=(await api('b',finish,'Centre')).battles[0]
+  assert.equal(second.defense,330)
+  const estate=own(await api('b',finish),count)
+  assert.equal(estate.castle.hp,100)
+  assert.equal(estate.castle.occupied,0)
+  assert.equal(estate.civic.military,0)
+  assert.equal(estate.upkeep.Fish,0)
   assert.equal((await api('b',finish,count)).battles.length,0)
   assert.equal(own(await api('a',finish)).castle.hp,100)
 })
@@ -196,8 +207,8 @@ test('Only the main city qualifies a claimant, even when marching from a local s
   assert.match(away.error,/Centre County/)
   const regional=await api('a',start,{...challenge,destination:king,region:1},409)
   assert.match(regional.error,/Central region/)
-  assert.equal(own(await api('a',start)).troops.cavalry,40)
-  const west=await api('a',start,{...challenge,destination:'Pike · King'})
+  assert.equal(own(await api('a',start)).troops.cavalry,340)
+  const west=await api('a',start,{...coronation,destination:'Pike · King'})
   assert.ok(own(await api('a',west.battle.returned),'Pike · King'))
   await api('a',west.battle.returned,{...challenge,destination:'Pike · Count'},409)
   const blocked=await api('b',west.battle.returned,{...challenge,destination:'Elk · Count'},409)
@@ -241,7 +252,7 @@ test('A crown vacates the Count estate for a local rival and recalls its allies'
   await api('d',t,{guild:'join',code:guild.code})
   await api('d',t,{guild:'defend',kind:'cavalry',quantity:1,destination:count,target:1})
   await api('a',t,{county:count,military:'barracks',quantity:1})
-  const {battle}=await api('a',t+60,{...challenge,destination:king})
+  const {battle}=await api('a',t+60,coronation)
   assert(own(await api('a',battle.returned-1),count))
   const won=await api('a',battle.returned)
   assert.equal(won.cities.some(c=>c.county===count),false)
@@ -262,7 +273,7 @@ test('A crown vacates the Count estate for a local rival and recalls its allies'
 test('Overlapping challenges cannot award both seats, even when both return offline',async()=>{
   for(const offset of [-1,0,1]){
     const db=database(),api=setup(db)
-    const a=await api('a',start,{...challenge,destination:king})
+    const a=await api('a',start,coronation)
     const end=a.battle.returned
     const b=await api('a',start,challenge)
     assert(b.battle.returned<end)
@@ -275,4 +286,36 @@ test('Overlapping challenges cannot award both seats, even when both return offl
     const local=await api('b',end+11,challenge)
     assert(own(await api('b',local.battle.returned),count))
   }
+})
+
+test('Title challenges unlock at exactly 24 hours even if protection ended early',async()=>{
+  const db=database(),api=setup(db)
+  for(const order of [challenge,coronation]){
+    assert.match((await api('a',86499,order,409)).error,/24 hours/)
+  }
+  const {battle}=await api('a',86500,coronation)
+  assert.ok(own(await api('a',battle.returned),king))
+  const t=battle.returned
+  db.prepare("UPDATE cities SET founded=? WHERE player='b'").bind(t-86399).run()
+  await api('b',t,{guild:'create',name:'Challengers'})
+  const order={guild:'rally',kind:'cavalry',quantity:10,destination:king,target:1}
+  assert.match((await api('b',t,order,409)).error,/24 hours/)
+  await api('b',t+1,order)
+})
+
+test('Fresh neutral seats require a substantial force and a King withstands a Count-sized army',()=>{
+  const run=(role,quantity)=>fight({action:'siege',destination:'Elk · '+role,target:1,
+    force:JSON.stringify([{kind:'cavalry',quantity}])},null,neutralFort(role))
+  for(const [role,n] of [['Count',63],['King',250]]){
+    assert.equal(run(role,n-1).prize,null)
+    assert.equal(run(role,n).prize,'Elk · '+role)
+  }
+  assert.ok(run('King',70).wiped)
+})
+
+test('Artillery needs a 20% advantage to breach, and shortages affect only local units',()=>{
+  const attack=quantity=>siegePower([{kind:'cannons',escort:'cavalry',quantity}],450,100)
+  assert.equal(attack(20).damage,99)
+  assert.equal(attack(21).damage,100)
+  assert.equal(garrisonDefense({infantry:10,cannons:2},true,['Iron'],{infantry:5,cannons:2}).defense,228)
 })

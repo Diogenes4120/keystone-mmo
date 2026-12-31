@@ -3,7 +3,7 @@
 // Wait for each round's inputs and build in parallel, respecting storage caps.
 import {atlas} from '../shared/map.mjs'
 import {hourlyRates,freightGoods} from '../shared/routes.mjs'
-import {buildingCost,buildingRate,hallCost,goldFee,goldRate,upgradeSeconds,castleCost,storehouseCost,storageCapacity,watchCost,hospitalCost,wallStrength,garrisonDefense,crewSize} from '../shared/buildings.mjs'
+import {buildingCost,buildingRate,hallCost,goldFee,goldRate,upgradeSeconds,castleCost,storehouseCost,storageCapacity,watchCost,hospitalCost,wallStrength,neutralFort,garrisonDefense,crewSize} from '../shared/buildings.mjs'
 import {fight} from '../db/battles.mjs'
 
 function simulate(province){
@@ -36,6 +36,13 @@ console.log('Average hours waiting for each bottleneck',Object.fromEntries([...f
 for(const level of [1,10,25,50]){
   const hp=wallStrength(level),garrison=25*level,defense=garrisonDefense({infantry:garrison},true).defense
   const dst={castle:{level,hp,defense,stationed:{infantry:garrison}},alliedUnits:[]}
+  compare('Fort '+level,dst,garrison)
+}
+for(const role of ['Count','King']){
+  const dst=neutralFort(role)
+  compare(role,dst,dst.guards.infantry+dst.guards.cannons)
+}
+function compare(label,dst,garrison){
   const results={}
   for(const [kind,escort] of [['cavalry',null],['cannons','infantry'],['cannons','cavalry']]){
     const run=n=>fight({action:'siege',destination:'Centre · Count',target:1,force:JSON.stringify([{kind,quantity:n,escort}])},null,dst)
@@ -48,5 +55,5 @@ for(const level of [1,10,25,50]){
     const even=run(Math.max(1,Math.floor(garrison/(escort?2:1))))
     results[kind+(escort?' + '+escort:'')]={breach:max,people:max*(crewSize(kind)+Number(!!escort)),equalNumbers:[even.outcome.attackLost,even.outcome.defenseLost,even.damage]}
   }
-  console.log('Fort',level,results)
+  console.log(label,results)
 }

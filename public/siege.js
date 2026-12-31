@@ -43,8 +43,9 @@ const siegePanel=(()=>{
     const rules=el('titleRules')
     rules.hidden=!claim
     if(claim){
-      rules.textContent=restriction||(dst.vacant?'Vacant holding. ':'Held by '+dst.ruler+'. ')+
-        'Break the walls and defeat the garrison here to become '+dst.role+'. The estate passes to you when your troops return.'+councilPanel.crownNotice(claim)
+      const {guards}=neutralFort(dst.role)
+      const status=dst.vacant?'Neutral guard starts with '+guards.infantry+' infantry and '+guards.cannons+' cannons. Losses persist. ':'Held by '+dst.ruler+'. '
+      rules.textContent=restriction||status+'Break the walls and defeat the garrison to become '+dst.role+' on return.'+councilPanel.crownNotice(claim)
     }
     const loot=!claim&&!!dst?.breached,available=src?.troops[kind]||0
     const valid=!!plan&&Number.isInteger(n)&&n>0&&n<=available
@@ -67,6 +68,7 @@ const siegePanel=(()=>{
       warning?warning:!cover.ok?'Each cannon needs one non-cannon field escort. Choose enough escorts or send fewer guns.':
       (claim?'The castle doubles garrison defense.':(loot?'Walls down. Beat the garrison to loot.':'Break the walls and beat the garrison to loot automatically.')+
       ' Carry up to '+armyCapacity([{kind,quantity:n,escort:cover.escort}])+' goods, starting with '+good.value+'. The first 10% of each bin’s capacity stays safe.')+
+      (!loot?' A breach requires at least 20% more attack than defense.':'')+
       (!loot&&combatTypes[kind].wall?' Up to '+combatTypes[kind].wall*n+' wall damage. Stronger garrisons limit damage and prevent a breach.':!loot?' Forts above level 5 resist assaults without artillery.':'')+
       (cover.escort?' Includes '+n+' '+combatTypes[cover.escort].name+' as escorts.':'')+
       ' Impact in '+(plan.seconds+siegeSetup)+'s including '+siegeSetup+'s setup · Home in '+time+'. Defenses are checked at impact. Only survivors carry loot and reports.'
