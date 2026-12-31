@@ -227,6 +227,4 @@ export const researchLimit=level=>Math.min(25,5+Math.floor((level-1)/2))
 export const carePercent=level=>24+level
 export const hospitalCost=level=>level>=levelCap?[]:(level>=10?['Wool','Fish']:['Lumber','Stone']).map((name,i)=>({name,amount:Math.ceil((i?4:6)*1.15**(level-1))}))
 export const workerLimit=500
-export const workerBonus=.002
-export const productionFactor=(good,civic,bonus=workerBonus)=>civic?1+bonus*civic.workers[good]+.05*civic.research[['Grain','Fish'].includes(good)?'Agriculture':'Industry']:1
 export const buildDuration=(k,city)=>Math.round(combatTypes[k].seconds*(1-.05*(city?.civic?.research[isShip(k)?'Naval':'Military']||0)))

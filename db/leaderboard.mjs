@@ -1,5 +1,6 @@
 import {fights,stolen} from './convoy-sql.mjs'
-import {buildingRate,productionFactor} from '../shared/buildings.mjs'
+import {buildingRate} from '../shared/buildings.mjs'
+import {productionFactor} from './storage.mjs'
 import {freightGoods,hourlyRates} from '../shared/routes.mjs'
 
 // The leaderboard measures the sender's estimated regional trade margin

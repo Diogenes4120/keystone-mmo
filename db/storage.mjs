@@ -1,7 +1,10 @@
 import {fights,stolen} from './convoy-sql.mjs'
 import {atlas} from '../shared/map.mjs'
 import {createTravel,convoySize,freightGoods,hourlyRates,cityProvinces,titleBonus,seatRole} from '../shared/routes.mjs'
-import {populationLimit,workerBonus,productionFactor,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
+import {populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
+
+const workerBonus=.002
+export const productionFactor=(good,civic,bonus=workerBonus)=>civic?1+bonus*civic.workers[good]+.05*civic.research[['Grain','Fish'].includes(good)?'Agriculture':'Industry']:1
 
 const {isCoastal}=createTravel(atlas)
 const provinces=cityProvinces(atlas)

@@ -85,13 +85,13 @@ const townHall=(()=>{
     const max=!yard&&level===levelCap
     const name=yard?yard.name:facilities[id].name
     const quantity=city?.fleet[key]??1
-    const rate=yard?null:buildingRate(base,level)*productionFactor(key,city?.civic)
+    const rate=yard?null:(city?.rates[key]??buildingRate(base,level))
     const info=yard?quantity+' '+key+(quantity===1?'':'s')+' in fleet':'Lv. '+level+' · '+(isFull(city,key)?key+' full':fmt(rate)+' '+key+'/h')
     const seconds=yard?yard.seconds:upgradeSeconds(level)
     const action=yard?'Build '+key:'Upgrade'
     const canStart=city&&!missing.length&&!max&&!end&&(yard||city.civic.free>0)
     return {yard,key,name,level,rate,info,seconds,action,max,end,cost,missing,canStart,
-      next:yard?null:buildingRate(base,level+1)*productionFactor(key,city?.civic)}
+      next:yard?null:buildingRate(rate,2)}
   }
   function art(node,id){
     node.classList.toggle('watchArt',id===watchName)
