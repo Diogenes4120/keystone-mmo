@@ -69,7 +69,7 @@ const keystoneAccount=(()=>{
     const response=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Keystone-Token':token},body:'{}',redirect:'error'})
     if(!response.ok){
       const body=await response.json()
-      throw {notice:body.error||'Could not verify this login.'}
+      throw {notice:body.error||'Could not verify this login.',status:response.status}
     }
     connected=true
   }
@@ -96,7 +96,7 @@ const keystoneAccount=(()=>{
       })
     }catch(error){
       offline=explain(error)
-      if(auth?.currentUser)await sdk.signOut(auth).catch(()=>{})
+      if(auth?.currentUser&&error?.status===401)await sdk.signOut(auth).catch(()=>{})
     }
   }
   const ready=start()

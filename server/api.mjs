@@ -1,7 +1,7 @@
 import {citiesApi} from '../db/cities.mjs'
 import {profileApi,canPlay} from '../db/profile.mjs'
 import {transportApi} from '../db/transport.mjs'
-import {projectSettings,verifyIdentity,enroll,linkedPlayer} from '../db/identity.mjs'
+import {VerificationUnavailable,projectSettings,verifyIdentity,enroll,linkedPlayer} from '../db/identity.mjs'
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const fail=(error,status)=>reply({error},status)
@@ -21,8 +21,13 @@ export async function api(request,env){
   const config=projectSettings(env)
   if(path==='/api/account'&&!write)return reply({config})
   if(!config||!env.DB)return fail('Accounts are not configured.',503)
-  const identity=await verifyIdentity(request.headers.get('X-Keystone-Token'),config.projectId).catch(()=>null)
-  if(!identity)return fail('Log in with a verified email to play.',401)
+  let identity
+  try{
+    identity=await verifyIdentity(request.headers.get('X-Keystone-Token'),config.projectId)
+  }catch(error){
+    if(error instanceof VerificationUnavailable)return fail('Keystone cannot reach the verification service. Please try again shortly.',503)
+  }
+  if(!identity)return fail('Could not confirm your session. Please log in again.',401)
   if(path==='/api/account'){
     const player=await enroll(env.DB,identity)
     return player?reply({ok:true}):fail('This holding could not be linked. Contact the game owner.',409)

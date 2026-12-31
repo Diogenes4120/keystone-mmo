@@ -1,18 +1,28 @@
 import {importX509,jwtVerify} from 'jose'
 
 const url='https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+export class VerificationUnavailable extends Error {}
 let keys=new Map(),expires=0,downloaded=0
 async function signingKey({alg,kid}){
   if(alg!=='RS256'||typeof kid!=='string'||!kid||kid.length>128)throw Error('Invalid header')
   const now=Date.now()
   if(now>=expires||(!keys.has(kid)&&now-downloaded>60000)){
-    const result=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(8000)})
-    if(!result.ok)throw Error('Unable to fetch identity keys')
-    const certs=await result.json()
-    const ttl=Number(result.headers.get('cache-control')?.match(/max-age=(\d+)/)?.[1]||300)
-    keys=new Map(await Promise.all(Object.entries(certs).map(async ([id,cert])=>[id,await importX509(cert,'RS256')])))
+    let ttl
+    try{
+      // Worker runtimes may reject redirect: 'error' before sending the request.
+      // Never follow a redirect when retrieving Google's verification keys.
+      const result=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(8000)})
+      if(result.status!==200)throw Error('Unexpected signing key response')
+      const certs=await result.json()
+      if(!Object.keys(certs).length)throw Error('Missing signing keys')
+      ttl=Number(result.headers.get('cache-control')?.match(/max-age=(\d+)/)?.[1]||300)
+      ttl=Math.max(0,ttl-Number(result.headers.get('age')||0))
+      keys=new Map(await Promise.all(Object.entries(certs).map(async ([id,cert])=>[id,await importX509(cert,'RS256')])))
+    }catch(cause){
+      throw new VerificationUnavailable('Could not load Firebase keys',{cause})
+    }
     downloaded=now
-    expires=now+Math.max(0,ttl-Number(result.headers.get('age')||0))*1000
+    expires=now+ttl*1000
   }
   if(!keys.has(kid))throw Error('Unknown signing key')
   return keys.get(kid)
