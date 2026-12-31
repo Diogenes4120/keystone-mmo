@@ -206,7 +206,7 @@ const townHall=(()=>{
     gold.hidden=!city
     if(city){
       gold.querySelector('b').textContent=fmt(city.treasury.balance)+' Gold'
-      gold.querySelector('span').textContent='+'+fmt(city.treasury.rate)+'/h'
+      gold.querySelector('span').textContent='+'+fmt(city.treasury.rate+(city.tax?.receivedRate||0)-(city.tax?.paidRate||0))+'/h'
     }
     el('hallLocation').textContent=(city?city.name+' · ':'')+province.name+(province.seat?'':' County')
     el('hallPreview').textContent=city?.bonus?'Realm bonus · '+(city.bonus===0.05?'Free cannon upkeep · +5% land speed':'Half cannon upkeep · +2.5% land speed'):city?'Choose a building to see its output and upgrade costs.':

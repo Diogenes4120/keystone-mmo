@@ -9,13 +9,13 @@ const friendly=`(${allied('me.player','s.merchant')} OR ${allied('me.player','s.
  SELECT 1 FROM guild_members a JOIN guild_members b ON b.code=a.code
  WHERE a.player=me.player AND b.player IN (s.merchant,s.customer)))`
 export function convoyRead(db,player,now){
-  return db.prepare(`SELECT s.id,s.origin,s.destination,s.good,s.amount,s.vehicle,s.arrival,s.home_at AS homeAt,
-    a.name AS fromName,b.name AS toName,COALESCE(f.guard,0) AS guard,COALESCE(f.offense,0)>0 AS engaged,
+  return db.prepare(`SELECT s.id,s.origin,s.destination,s.good,s.amount,s.recipient=0 AS relief,s.vehicle,s.arrival,s.home_at AS homeAt,
+    a.name AS fromName,CASE WHEN s.recipient=0 THEN 'Field supplies' ELSE b.name END AS toName,COALESCE(f.guard,0) AS guard,COALESCE(f.offense,0)>0 AS engaged,
     CASE WHEN ${friendly} THEN 'escort' ELSE 'raid' END AS role,
     s.merchant=me.player OR s.customer=me.player AS own,
     (SELECT sum(quantity) FROM convoy_orders WHERE shipment=s.id AND commander=me.player AND action='escort') AS posted
     FROM shipments s JOIN cities a ON a.county=s.origin AND a.slot=s.sender
-    JOIN cities b ON b.county=s.destination AND b.slot=s.recipient
+    LEFT JOIN cities b ON b.county=s.destination AND b.slot=s.recipient
     CROSS JOIN (SELECT ? AS player) me LEFT JOIN ${fights} f ON f.shipment=s.id
     WHERE s.arrival>? AND s.departure<=? AND (${friendly} OR ${raidAllowed(now)}) ORDER BY s.arrival`).bind(player,now,now)
 }
@@ -23,7 +23,7 @@ export function visibleConvoys(rows,city,travel){
   const sight=lookout(city)
   return rows.filter(s=>{
     if(s.role==='escort')return true
-    if(!sight||s.engaged||s.amount<2||s.posted)return false
+    if(!sight||s.engaged||(!s.relief&&s.amount<2)||s.posted)return false
     const range=spyPlan(travel,city.county,s.destination,'scouts',city.bonus)
     return range&&range.seconds<=sight*10
   }).map(s=>({...s,guard:s.role==='escort'||sight>=8?s.guard:null}))

@@ -145,6 +145,7 @@ const shippingPanel = (() => {
         delay=result.now-Date.now()/1000
         playerCard.sync(data.cities)
         realmChat.sync(data.community)
+        rulerPanel.sync(data.community?.rulers)
         councilPanel.sync(data)
         townHall.sync(data.cities)
         spyPanel.sync(data)

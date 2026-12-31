@@ -59,15 +59,18 @@ const siegePanel=(()=>{
     const cover=escortChoice('siege',src,kind,n,busy)
     const warning=councilPanel.block(dst)||supplyWarning(src,kind)
     go.disabled=busy||!!restriction||!!warning||!valid||full||!cover.ok
+    const supply=valid&&!isShip(kind)?fieldSupply(n,cover.escort,plan.seconds+siegeSetup):null
+    const strength=valid?Math.floor(n*fieldPower(kind,cover.escort)*(supply?.scale??1)+1e-9):0
     const seconds=plan?siegeSetup+2*plan.seconds:0
     const time=(seconds>=60?Math.floor(seconds/60)+'m ':'')+seconds%60+'s'
-    go.textContent=busy?'Sending…':(claim?'Attack '+dst.role+' holding':loot?'Loot city':'Siege castle')+(valid&&cover.ok?' · '+n*fieldPower(kind,cover.escort)+' attack':'')
+    go.textContent=busy?'Sending…':(claim?'Attack '+dst.role+' holding':loot?'Loot city':'Siege castle')+(valid&&cover.ok?' · '+strength+' attack':'')
     el('battleRule').textContent=!src?'Build a city first.':!dst?holding?'You or a guild ally hold this estate.':'No rival cities are available.':
       !available?'Train troops, withdraw defenders or select a coastal city for warships.':
       full?'Your Storehouse is full.':!valid?'Choose up to '+available+' troops.':
       warning?warning:!cover.ok?'Each cannon needs one non-cannon field escort. Choose enough escorts or send fewer guns.':
       (claim?'The castle doubles garrison defense.':(loot?'Walls down. Beat the garrison to loot.':'Break the walls and beat the garrison to loot automatically.')+
       ' Carry up to '+armyCapacity([{kind,quantity:n,escort:cover.escort}])+' goods, starting with '+good.value+'. The first 10% of each bin’s capacity stays safe.')+
+      (supply?.scale<1?' Long march. Strength at impact is '+Math.floor(supply.scale*100)+'% without resupply. Send Grain and Iron from Marches after dispatch.':'')+
       (!loot?' A breach requires at least 20% more attack than defense.':'')+
       (!loot&&combatTypes[kind].wall?' Up to '+combatTypes[kind].wall*n+' wall damage. Stronger garrisons limit damage and prevent a breach.':!loot?' Forts above level 5 resist assaults without artillery.':'')+
       (cover.escort?' Includes '+n+' '+combatTypes[cover.escort].name+' as escorts.':'')+
@@ -76,6 +79,7 @@ const siegePanel=(()=>{
   function open(preferred,from,estate=''){
     holding=estate
     qty.value=1
+    el('trackArmy').hidden=true
     result.textContent=''
     requested=preferred?key(preferred):null
     home.value=''
@@ -95,7 +99,7 @@ const siegePanel=(()=>{
   el('battleForm').onsubmit=async e=>{
     e.preventDefault()
     if(go.disabled)return
-    const src=source(),dst=enemy()
+    const src=source(),dst=enemy(),sentShip=isShip(unit.value)
     busy=true
     result.textContent=''
     quote()
@@ -107,6 +111,9 @@ const siegePanel=(()=>{
       result.textContent=answer?.error||'Check the Mayor’s Desk before retrying.'
       shippingPanel.refresh()
     }else{
+      const track=el('trackArmy')
+      track.hidden=sentShip
+      track.onclick=()=>{dialog.close();mayorsDesk.open(4,src.county)}
       result.textContent='Army dispatched. Track impact and return at the Mayor’s Desk under Marches.'
       qty.value=1
     }

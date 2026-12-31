@@ -1,0 +1,25 @@
+#rulerButton{position:absolute;top:48px;left:calc(var(--card) + var(--gutter) + min(var(--card),18px));color:var(--gold);padding:6px 11px;background:#102836f5;border:1px solid #a38e5fa8;border-radius:6px;font-size:.83rem;font-weight:750;box-shadow:0 4px 14px #07172255}
+#rulerButton[hidden]{display:none}
+#rulerButton:hover{background:#254555}
+#label small,#hover small{display:block;max-width:min(185px,45vw);overflow:hidden;text-overflow:ellipsis;font:700 .71rem Manrope,sans-serif;color:var(--gold);margin-top:2px}
+#rulers{width:min(470px,94vw);max-height:88dvh}
+#rulers h2,#reignList h3,.supplyCard b{color:var(--gold)}
+#rulers .civHead{position:sticky;top:0;background-color:#122b39}
+#rulers .civHead button{padding:6px 13px;font-size:1.15rem}
+#royalBody{padding:16px}
+#royalCounty{width:100%;border-radius:6px;padding:10px;color:var(--text);background:#10232d;font:inherit;border:1px solid #64818a}
+#reignList section,.supplyCard{margin-top:12px;padding:14px;border:1px solid #ad986d91;background:#102732;border-radius:9px;overflow-wrap:anywhere}
+#reignList h3{font:500 1.35rem Source,serif;margin:0}
+#reignList section div,.supplyHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px}
+#reignList section div span,.supplyHead strong{color:#95dfd5;text-align:right}
+#reignList p,#royalBody>p{font-size:.83rem;color:#c2d8de;line-height:1.6;margin:12px 0 0}
+#reignList p{border-top:1px solid #63828a63;padding-top:9px}
+#reignList small,.supplyCard small{display:block;font-size:.8rem;color:#bdd2da;line-height:1.5}
+.supplyCard .supplyHead{margin:0 0 6px;font-size:.9rem}
+.supplyHead strong{white-space:nowrap}
+.supplyCard progress{width:100%;height:9px;accent-color:#6ec1b8}
+.supplyCard button,#supplyRoutes,#trackArmy{background:#254653;color:#ffda92;border:1px solid #a38e5fa8;border-radius:6px;padding:9px;width:100%;font:700 .84rem Manrope,sans-serif;margin-top:9px}
+.supplyCard button{display:flex;justify-content:space-between;text-align:left;gap:8px;align-items:center}
+.supplyCard button:disabled{color:#b6cbd1;background:#172f3a;border-color:#42616e}
+#trackArmy[hidden]{display:none}
+#supplyFeedback{color:var(--gold);font-size:.85rem}

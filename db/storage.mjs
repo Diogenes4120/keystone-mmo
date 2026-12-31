@@ -1,7 +1,8 @@
+import {taxSources,taxes} from './reigns.mjs'
 import {fights,stolen} from './convoy-sql.mjs'
 import {atlas} from '../shared/map.mjs'
 import {createTravel,convoySize,freightGoods,hourlyRates,cityProvinces,titleBonus,seatRole} from '../shared/routes.mjs'
-import {populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,fortShortages,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
+import {fieldSupply,populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,fortShortages,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
 
 const workerBonus=.002
 export const productionFactor=(good,civic,bonus=workerBonus)=>civic?1+bonus*civic.workers[good]+.05*civic.research[['Grain','Fish'].includes(good)?'Agriculture':'Industry']:1
@@ -31,7 +32,7 @@ export function versionGuard(alias){
 // Keep historical events on the server. Shipments reserve their space at
 // departure, and the cargo itself becomes usable only on arrival.
 export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c.founded,'since',c.storage_since,'upkeepSince',c.upkeep_since,'yieldsSince',c.yields_since,'goldSince',c.gold_since,'workersSince',c.workers_since,
- 'owner',c.player,'titles',json((SELECT json_group_array(json_array(returned,prize,commander)) FROM
+ 'owner',c.player,'subjects',${taxSources},'titles',json((SELECT json_group_array(json_array(returned,prize,commander)) FROM
      (SELECT returned,prize,commander FROM castle_events WHERE awarded=1 ORDER BY returned,rowid))),
  'civil',json((SELECT json_group_array(json_array(action,subject,amount,gold,started,finish)) ${matching('civic_orders','c')})),
  'orders', json((SELECT json_group_array(json_array(started,first_material,first_amount,second_material,second_amount,
@@ -54,6 +55,8 @@ export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c
                    ${matching('military_orders','c')})),
  'sent', json((SELECT json_group_array(json_array(s.departure,s.good,s.amount,s.vehicle,coalesce(s.home_at,s.arrival),m.price,s.arrival))
     FROM shipments s LEFT JOIN market_offers m ON s.id='m:'||m.id AND m.id=substr(s.id,3) WHERE s.origin=c.county AND s.sender=c.slot)),
+ 'relief',json((SELECT json_group_array(json_array(substr(s.id,5,36),s.arrival,s.good,s.amount-(${stolen})))
+    FROM shipments s LEFT JOIN ${fights} f ON f.shipment=s.id WHERE s.destination=c.county AND s.recipient=0 AND s.id LIKE 's:d:%')),
  'patrols', json((SELECT json_group_array(json_array(o.action,o.started,o.returned,o.kind,o.quantity,s.vehicle,
    o.vehicles,s.good,o.cargo,s.arrival,${stolen},f.guard>=2*f.offense))
    FROM convoy_orders o JOIN shipments s ON s.id=o.shipment LEFT JOIN ${fights} f ON f.shipment=s.id
@@ -239,6 +242,7 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
     if(side==='local')stationed[kind]-=n
   }
   const alliedUnits=[]
+  const weakened=emptyRoster()
   // A defense order reserves beds, but adds no defense until arrival.
   // A recall during the outbound march retraces only the ground covered.
   let changes=0,incoming=0,shipIncoming=0
@@ -259,6 +263,13 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
       if(end<=now)continue
       if(now<arrives){if(isShip(kind))shipIncoming+=n;else incoming+=n*(escort?2:1)}
       else{
+        if(!isShip(kind)){
+          const delivered={Grain:0,Iron:0}
+          for(const [id,time,g,units] of log.relief||[])if(id===duty&&time<=now)delivered[g]+=units
+          const {scale}=fieldSupply(n,escort,now-arrives,true,delivered)
+          weakened[kind]+=live*(1-scale)
+          if(escort)weakened[escort]+=cover*(1-scale)
+        }
         guests[kind]+=live
         if(escort)guests[escort]+=cover
         if(live)alliedUnits.push({county,slot,kind,quantity:live,duty,side:'ally'})
@@ -388,8 +399,12 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   castle.occupied=total(defenders)-castle.shipCount
   castle.free=Math.max(0,castle.capacity-castle.occupied-incoming)
   castle.shortages=fortShortages(stock,rates,upkeep)
-  Object.assign(castle,garrisonDefense(defenders,castle.hp>0,castle.shortages,stationed))
+  const effective=Object.fromEntries(Object.keys(defenders).map(k=>[k,defenders[k]-weakened[k]]))
+  Object.assign(castle,garrisonDefense(effective,castle.hp>0,castle.shortages,stationed))
   treasury.minted=Math.floor(treasury.minted+1e-9)
+  treasury.tax=taxes(log,now)
+  treasury.spent+=treasury.tax.Count+treasury.tax.King
+  treasury.minted+=treasury.tax.received
   treasury.balance=(now>=goldStart?10:0)+treasury.minted+treasury.sales-treasury.spent
   const availableFleet={wagon:fleet.wagon-busyFleet.wagon,caravel:fleet.caravel-busyFleet.caravel}
   return {civic,version,slot:log.slot,alliedUnits,watchtower,treasury,availableFleet,listed,shipbuilding,bonus,hiddenLoot,output,upkeep,spent,stock,reserved,storehouse,rates,levels,pending,fleet,castle,troops,defenders,barracks,training}

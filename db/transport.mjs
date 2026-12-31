@@ -1,3 +1,4 @@
+import {supplyOrders,resupply} from './supplies.mjs'
 import {crewSize} from '../shared/buildings.mjs'
 import {councilAction,communityData} from './council.mjs'
 import {convoyRead,convoyAction,visibleConvoys} from './convoys.mjs'
@@ -30,9 +31,9 @@ const dispatch=`INSERT INTO shipments
  ON CONFLICT(id) DO NOTHING`
 
 const trips=`SELECT CASE WHEN s.arrival<=? THEN ${stolen} ELSE 0 END AS stolen,(SELECT price FROM market_offers m WHERE m.id=substr(s.id,3) AND s.id='m:'||m.id) AS price,s.origin, s.destination, s.sender,s.recipient, s.vehicle,s.good,s.amount,s.departure,s.arrival,COALESCE(s.home_at,s.arrival) AS homeAt,
- src.name AS fromName,dst.name AS toName, src.player=? AS outgoing,dst.player=? AS incoming
+ src.name AS fromName,CASE WHEN s.recipient=0 THEN 'Field supplies' ELSE dst.name END AS toName, src.player=? AS outgoing,dst.player=? AS incoming
  FROM shipments s JOIN cities src ON src.county=s.origin AND src.slot=s.sender
- JOIN cities dst ON dst.county=s.destination AND dst.slot=s.recipient
+ LEFT JOIN cities dst ON dst.county=s.destination AND dst.slot=s.recipient
  LEFT JOIN ${fights} f ON f.shipment=s.id WHERE (src.player=? OR dst.player=?) AND s.arrival>=? ORDER BY s.arrival DESC`
 
 export async function transportApi(request,db,player,now=Math.floor(Date.now()/1000),upgrade=false){
@@ -56,7 +57,12 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
     if(request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('content-type')?.split(';')[0].trim()!=='application/json')
       return json({error:'Invalid request.'},400)
     const body=await request.json().catch(()=>null)
-    if(body?.council!==undefined&&upgrade){
+    if(body?.supply!==undefined&&upgrade){
+      const action=await resupply(db,player,body,now,travel,counties)
+      if(action.error)return json({error:action.error},409)
+      actions.push(action.statement)
+      conflict=action.conflict
+    }else if(body?.council!==undefined&&upgrade){
       const action=await councilAction(db,player,body,now)
       if(action.error)return json({error:action.error},409)
       conflict=action.conflict||'This order has changed. Refresh and try again.'
@@ -159,8 +165,9 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
       const {civic,watchtower,treasury,availableFleet,listed,shipbuilding,bonus,hiddenLoot,stock,reserved,levels,rates,upkeep,storehouse,pending,fleet,castle,troops,barracks,training}=inventory(city.archive,now)
       // Do not reveal a successful haul through cargo reservations.
       for(const g of freightGoods)reserved[g]-=hiddenLoot[g]
-      Object.assign(city,{civic,watchtower,availableFleet,listed,shipbuilding,treasury:{level:treasury.level,rate:treasury.rate,balance:treasury.balance},bonus,stock,reserved,levels,rates,upkeep,storehouse,pending,fleet,castle,troops,barracks,training})
+      Object.assign(city,{civic,watchtower,availableFleet,listed,shipbuilding,tax:treasury.tax,treasury:{level:treasury.level,rate:treasury.rate,balance:treasury.balance},bonus,stock,reserved,levels,rates,upkeep,storehouse,pending,fleet,castle,troops,barracks,training})
     }
+    if(city.mine)city.supplies=await supplyOrders(db,city,player,now,travel)
     if(city.mine)city.incoming=warnings(results[firstRead+6].results,city,now)
     if(city.ally&&city.archive){
       const local=inventory(city.archive,now)

@@ -76,6 +76,7 @@ function select(p,ensure=false){
  }
  $('name').textContent=p.name
  label.textContent=(royal(p)?'♛ ':'')+p.name
+ rulerPanel.decorate(label,p)
  $('name').classList.toggle('long',p.name.length>=9)
  $('region').textContent=regions[p.region]+' · '+(shippingPanel.coastal(p.name)?'Coastal':'Landlocked')
  const style=document.querySelector('.landscape').style
@@ -120,7 +121,7 @@ function render(){
  const labelX=range(x,leftEdge+margin-4,stage.clientWidth-margin)
  label.style.left=labelX+'px'
  label.style.setProperty('--offset',(x-labelX)+'px')
- label.classList.toggle('under',y<59)
+ label.classList.toggle('under',y<label.offsetHeight+25)
  Array.from($('crowns').children).forEach((el,i)=>{
   const seat=crownCounties[i]
   el.setAttribute('transform','translate('+seat.x+' '+(seat.y-(zoom>1.7?17/k:0))+') scale('+(range(k*1.35,.76,1.16)/k)+')')
@@ -214,8 +215,10 @@ stage.onpointermove=e=>{
   hover.hidden=false
   const q=provinces[target.dataset.id]
   hover.textContent=q.name+(royal(q)?' · King’s seat':'')
-  hover.style.left=range(pt.x,76,stage.clientWidth-76)+'px'
-  hover.style.top=(pt.y<55?pt.y+58:pt.y-14)+'px'
+  rulerPanel.decorate(hover,q)
+  const edge=hover.offsetWidth/2+5
+  hover.style.left=range(pt.x,edge,stage.clientWidth-edge)+'px'
+  hover.style.top=(pt.y<hover.offsetHeight+20?pt.y+hover.offsetHeight+16:pt.y-14)+'px'
   return
  }
  if(pointers.size===2){

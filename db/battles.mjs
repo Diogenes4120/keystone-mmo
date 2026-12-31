@@ -1,6 +1,7 @@
 import {freightGoods,seatRole} from '../shared/routes.mjs'
 import {safeCapacity,carryPerUnit,neutralFort,siegePower,watchSkill,warningSeconds,intelligenceTier} from '../shared/buildings.mjs'
 import {inventory,archiveSql,versionGuard} from './storage.mjs'
+import {suppliedForce} from './supplies.mjs'
 import {settleTitles} from './titles.mjs'
 
 const total=units=>units.reduce((sum,u)=>sum+u.quantity,0)
@@ -20,7 +21,7 @@ function attrition(units,rate){
 }
 
 export function fight(e,src,dst){
-  const party=JSON.parse(e.force)
+  const party=e.party??JSON.parse(e.force)
   const attackers=groups(party)
   const defenders=Object.entries(dst.castle.stationed).filter(([,n])=>n)
     .map(([kind,quantity])=>({county:e.destination,slot:e.target,side:'local',kind,quantity,duty:null}))
@@ -72,7 +73,7 @@ export function fight(e,src,dst){
     outcome.guardLosses=neutral
     for(const u of neutral)outcome.guards[u.kind]-=u.quantity
   }
-  return {hp,damage,defense,wiped,prize:title&&won?e.destination:null,outcome,
+  return {attack,hp,damage,defense,wiped,prize:title&&won?e.destination:null,outcome,
     haul:Object.keys(manifest).length?JSON.stringify(manifest):null}
 }
 
@@ -99,10 +100,11 @@ export async function settleBattles(db,now){
         ORDER BY COALESCE(impact,happened) DESC,rowid DESC LIMIT 1`).bind(e.destination).all()
       dst=neutralFort(seatRole(e.destination),last?.hp,last?.guards?JSON.parse(last.guards):null,dst)
     }
+    e.party=await suppliedForce(db,e)
     const r=fight(e,src,dst)
-    const query=`UPDATE castle_events SET defense=?,hp=?,damage=?,wiped=?,prize=?,haul=?,outcome=?,settled=1
+    const query=`UPDATE castle_events SET attack=?,defense=?,hp=?,damage=?,wiped=?,prize=?,haul=?,outcome=?,settled=1
       WHERE id=? AND settled=0 AND ${check('src')} AND ${vacant?'NOT EXISTS(SELECT 1 FROM cities WHERE county=?)':check('dst')}`
-    const result=await db.prepare(query).bind(r.defense,r.hp,r.damage,Number(r.wiped),r.prize,r.haul,JSON.stringify(r.outcome),
+    const result=await db.prepare(query).bind(r.attack,r.defense,r.hp,r.damage,Number(r.wiped),r.prize,r.haul,JSON.stringify(r.outcome),
       e.id,e.origin,e.sender,src.version,e.destination,...(vacant?[]:[e.target,dst.version])).run()
     if(result.meta.changes)conflicts=0
     else if(++conflicts>=5)throw Error('The siege state changed repeatedly. Please refresh.')

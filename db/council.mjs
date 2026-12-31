@@ -1,3 +1,4 @@
+import {reigns} from './reigns.mjs'
 import {workerLimit,researchFields,researchPrice,researchLimit,troopTypes} from '../shared/buildings.mjs'
 import {baseCounty,seatRole,freightGoods} from '../shared/routes.mjs'
 import {balancesFor,versionGuard} from './storage.mjs'
@@ -5,7 +6,7 @@ import {atlas} from '../shared/map.mjs'
 import {fights,stolen} from './convoy-sql.mjs'
 
 const key=c=>c.county+'/'+c.slot
-const roster=`SELECT c.player,c.county,c.slot,c.name,p.name AS displayName,g.code,
+const roster=`SELECT c.player,c.county,c.slot,c.name,p.name AS displayName,g.code,g.name AS guildName,
  max(c.protected_until) OVER (PARTITION BY c.player) AS shield,
  g.rowid=(SELECT min(h.rowid) FROM guild_members h WHERE h.code=g.code) AS treasurer
  FROM cities c LEFT JOIN profiles p ON p.player=c.player LEFT JOIN guild_members g ON g.player=c.player
@@ -16,6 +17,7 @@ const status=(r,now)=>!r||r.expires&&r.expires<=now?'neutral':r.status
 export async function communityData(db,player,now,cities){
   const reads=await db.batch([
     db.prepare(roster).bind(),
+    db.prepare('SELECT returned,prize,commander FROM castle_events WHERE awarded=1 AND returned<=? ORDER BY returned,rowid').bind(now),
     db.prepare('SELECT * FROM relations WHERE first=? OR second=?').bind(player,player),
     db.prepare(`SELECT * FROM mail WHERE sender=? AND recipient IS NOT NULL OR recipient=?
       OR guild=(SELECT code FROM guild_members WHERE player=?) ORDER BY sent DESC,rowid DESC LIMIT 200`).bind(player,player,player),
@@ -36,7 +38,7 @@ export async function communityData(db,player,now,cities){
       SELECT seq,actor,kind,body,sent FROM realm_feed WHERE kind IN ('welcome','title') ORDER BY seq DESC LIMIT 40
     ) ORDER BY seq`).bind()
   ])
-  const [rows,pacts,letters,ledger,history,prices,feed]=reads.map(r=>r.results)
+  const [rows,awards,pacts,letters,ledger,history,prices,feed]=reads.map(r=>r.results)
   // The first ordinary holding is the player's public address. Never return
   // the authentication identifier, guild invite code or another inbox.
   const people=new Map(),homes=new Map(),mine=rows.find(c=>c.player===player)
@@ -62,7 +64,11 @@ export async function communityData(db,player,now,cities){
     const region=atlas.provinces.find(p=>p.name===county)?.region
     return {seq,from,kind,county,role:seatRole(body),region:['Western','Central','Eastern'][region],sent}
   })
-  return {world,people:[...people.values()],shield:people.get(player)?.shield||0,treasurer:!!mine?.treasurer,
+  const guilds=new Map(rows.map(r=>[r.player,r.guildName]))
+  const rulers=reigns(awards.map(r=>[r.returned,r.prize,r.commander])).reverse().map(({who,seat,start,end})=>({
+    seat,start,end,name:people.get(who)?.name||'Former mayor',guild:end?null:guilds.get(who)||null
+  }))
+  return {world,rulers,people:[...people.values()],shield:people.get(player)?.shield||0,treasurer:!!mine?.treasurer,
     mail:letters.map(l=>({from:people.get(l.sender)?.key,to:people.get(l.recipient)?.key,
       guild:!!l.guild,body:l.message,sent:l.sent,unread:l.recipient===player&&!l.opened})),
     bank:ledger[0]?.balance||0,ledger:ledger.map(l=>({city:l.county,gold:l.gold,at:l.started,note:l.note,by:people.get(l.actor)?.name})),

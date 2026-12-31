@@ -179,8 +179,9 @@ export function neutralFort(role,hp,remaining,estate){
 }
 
 export function siegePower(contingents,defense,hp,level=1){
-  const attack=contingents.reduce((n,d)=>n+fieldPower(d.kind,d.escort)*d.quantity,0)
-  const artillery=contingents.reduce((n,d)=>n+(combatTypes[d.kind].wall||0)*d.quantity,0)
+  const power=d=>Math.floor(fieldPower(d.kind,d.escort)*d.quantity*(d.scale??1)+1e-9)
+  const attack=contingents.reduce((n,d)=>n+power(d),0)
+  const artillery=contingents.reduce((n,d)=>n+Math.floor((combatTypes[d.kind].wall||0)*d.quantity*(d.scale??1)),0)
   // Resolve the whole rally together. An outmatched force can soften the
   // fort with guns, but the defending line must fall to open the breach.
   if(attack<=defense){
@@ -189,7 +190,7 @@ export function siegePower(contingents,defense,hp,level=1){
   }
   // Heavy masonry resists assault without artillery. Weight the penalty by
   // attack share so adding a single gun cannot bypass it for an entire rally.
-  const light=contingents.reduce((n,d)=>n+(combatTypes[d.kind].wall?0:fieldPower(d.kind)*d.quantity),0)
+  const light=contingents.reduce((n,d)=>n+(combatTypes[d.kind].wall?0:power(d)),0)
   const resistance=Math.min(.5,Math.max(0,level-5)*.025)
   const assault=Math.floor((attack-defense)*(1-resistance*light/attack)+1e-9)
   // Damage can accumulate, but breaking the final point against a
@@ -226,7 +227,7 @@ export function convoyMarch(net,city,s,k){
 }
 export function raidCapacity(city,s,net){
   const v=s.vehicle,g=s.good
-  return Math.max(0,Math.min(Math.floor(s.amount/2),city.availableFleet[v]*net.vehicles[v].capacity,
+  return Math.max(0,Math.min(s.relief&&s.amount===1?1:Math.floor(s.amount/2),city.availableFleet[v]*net.vehicles[v].capacity,
     city.storehouse.capacity-city.stock[g]-city.reserved[g]))
 }
 
@@ -254,3 +255,22 @@ export const carePercent=level=>24+level
 export const hospitalCost=level=>level>=levelCap?[]:(level>=10?['Wool','Fish']:['Lumber','Stone']).map((name,i)=>({name,amount:Math.ceil((i?4:6)*1.15**(level-1))}))
 export const workerLimit=500
 export const buildDuration=(k,city)=>Math.round(combatTypes[k].seconds*(1-.05*(city?.civic?.research[isShip(k)?'Naval':'Military']||0)))
+
+// A field kit is included in normal upkeep. Grain and Iron top up
+// separate reserves. Extra goods can cover at most the rest of the mission.
+export const fieldDuration=150,guardDuration=6*3600
+export function fieldSupply(quantity,escort,elapsed,guard=false,delivered={}){
+  const span=guard?guardDuration:fieldDuration
+  const batch=Math.max(2,Math.ceil(quantity*(escort?2:1)/25))
+  const load=g=>Math.max(0,delivered[g]||0)
+  const endurance=span*(1+Math.min(load('Grain'),load('Iron'))/batch)
+  const scale=Math.max(.5,1-Math.max(0,elapsed-endurance)/(2*span))
+  return {span,batch,endurance,scale}
+}
+export function supplyRoad(net,origin,destination,bonus,guard){
+  const road=net.route(origin,destination,'wagon',bonus)
+  const seconds=road?.seconds??Math.ceil(40/(net.vehicles.wagon.speed*(net.isCoastal(origin)?1:1.1)*(1+bonus)))
+  // An attacking column picks up supplies at a forward depot a quarter of
+  // the way along its road. Reinforcements take delivery at the allied fort.
+  return guard?seconds:Math.max(15,Math.ceil(seconds/4))
+}

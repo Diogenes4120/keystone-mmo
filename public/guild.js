@@ -48,9 +48,9 @@ const guildPanel=(()=>{
       restriction?restriction:!available?'Train '+(defend?'defenders':'troops')+', withdraw them from the fort or wait for their return.':
       !valid?'Choose up to '+available+' troops.':
       warning?warning:!cover.ok?'Each cannon needs one non-cannon field escort. Select enough escorts or send fewer guns.':
-      defend?'Arrives in '+march+'s. Adds '+(n*(fortStats(kind.value).defense+(cover.escort?fortStats(cover.escort).defense:0))*(dst.breached?1:2))+' defense on arrival. Reserves '+size+(isShip(kind.value)?' ship berth':' slot')+(size===1?'':'s')+' for 24 hours or until recalled.':
+      defend?'Arrives in '+march+'s. Adds '+(n*(fortStats(kind.value).defense+(cover.escort?fortStats(cover.escort).defense:0))*(dst.breached?1:2))+' defense on arrival. Reserves '+size+(isShip(kind.value)?' ship berth':' slot')+(size===1?'':'s')+' for 24 hours or until recalled.'+(isShip(kind.value)?'':' Field supplies last 6 hours on guard. Resupply from the Mayor’s Desk under Marches.'):
       (n*fieldPower(kind.value,cover.escort))+' attack'+(type.wall?' + '+(type.wall*n)+' direct wall damage':'')+'. '+
-      'A breach requires at least 20% more attack than defense. '+
+      'A breach requires at least 20% more attack than defense. Check Marches for resupply after launch. '+
       (dst.role?'The rally leader can win the '+dst.role+' estate. ':'The leader receives the loot. ')+(siege?'The leader launches the siege. You can recall troops before launch.':'Guild members have 30 minutes to join. Launch from Active orders before time runs out.')+
       (!siege?councilPanel.crownNotice(dst.county):'')
   }

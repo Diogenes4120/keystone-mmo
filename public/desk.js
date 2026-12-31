@@ -21,9 +21,13 @@ const mayorsDesk=(()=>{
       '</div><p class="deskNote">Includes this city’s garrison, field reserve and troops away on missions.</p>':''
     const shortage=report.day===report.today?fortSupplyNotice(state?.cities.find(c=>c.mine&&c.county===report.county)?.castle):''
     const {earned,spent,balance}=report.gold
+    const t=report.tax
+    const levies=t&&(t.paidRate||t.receivedRate||t.Count||t.King||t.received)?
+      '<p class="deskNote">Included in totals · Count −'+fmt(t.Count)+' · King −'+fmt(t.King)+' · Taxes collected +'+fmt(t.received)+' Gold'+
+      (report.day===report.today?'<br>Current levies · '+fmt(t.paidRate)+' paid / '+fmt(t.receivedRate)+' received per hour':'')+'</p>':''
     return '<div class="goldReport"><div><i class="coin" aria-hidden="true"></i><b>Gold treasury</b><strong>'+fmt(balance)+' Gold</strong></div>'+
       '<div><span>Earned <b>+'+fmt(earned)+'</b></span><span>Spent <b>'+fmt(spent)+'</b></span></div></div>'+
-      (shortage?'<p class="deskNote">'+html(shortage)+'</p>':'')+
+      levies+(shortage?'<p class="deskNote">'+html(shortage)+'</p>':'')+
       heading('Daily production',fmt(total)+' units')+
       '<div class="productionGrid">'+freightGoods.map(g=>'<div>'+icon(g)+g+'<b>+'+fmt(report.output[g])+'</b></div>').join('')+
       '</div><p class="deskNote">Goods produced locally before spending or shipping. Imports are listed under Trade.</p>'+expense
@@ -65,9 +69,46 @@ const mayorsDesk=(()=>{
     return (t>=3600?Math.floor(t/3600)+'h ':'')+(t>=60?Math.floor(t/60)%60+'m ':'')+t%60+'s'
   }
   const missionNames={siege:'Siege',loot:'Loot',raid:'Trade raid',escort:'Convoy escort',spy:'Spy',defend:'Reinforcements',rally:'Guild siege',assemble:'Rally',wagon:'Wagon',caravel:'Caravel'}
+  let dispatching=false,feedback=''
+  const source=()=>state?.cities.find(c=>c.mine&&c.county===report?.county)
+  function supplyCards(){
+    const c=source(),orders=c?.supplies
+    if(report.day!==report.today||!orders?.length)return ''
+    return heading('Field supplies',c.availableFleet.wagon+(c.availableFleet.wagon===1?' wagon ready':' wagons ready'))+
+      '<p class="deskNote">Marching troops carry 2m 30s of supplies. Allied defenders carry 6 hours on station. Send both rations and ammunition to prevent strength dropping as low as 50%.</p>'+
+      '<div id="supplyFeedback" role="status">'+html(feedback)+'</div>'+
+      orders.map(o=>{
+        const kit=fieldSupply(o.quantity,o.escort,shippingPanel.now()-o.start,o.guard,o.delivered)
+        const strength=fieldSupply(o.quantity,o.escort,o.deadline-o.start,o.guard,o.delivered)
+        const cargo=['Grain','Iron'].map(g=>{
+          const left=o.need-o.delivered[g]-o.pending[g]
+          const amount=Math.min(left,c.stock[g],shippingPanel.net.vehicles.wagon.capacity*c.availableFleet.wagon)
+          const late=shippingPanel.now()+o.seconds>o.deadline
+          const status=!left?o.pending[g]?o.pending[g]+' in transit':'Supplied':late?'Too late':!c.availableFleet.wagon?'No free wagon':!amount?'Out of stock':'Send '+amount+' '+g
+          return '<button data-load="'+g+'" data-order="'+o.mission+'" data-amount="'+amount+'" '+(dispatching||late||!amount?'disabled':'')+'><span>'+(g==='Grain'?'Rations':'Ammo')+' · '+o.delivered[g]+'/'+o.need+'</span><span>'+status+'</span></button>'
+        }).join('')
+        return '<article class="supplyCard"><div class="supplyHead"><b>'+fmt(o.quantity)+' '+unitName(o.kind,o.quantity)+(o.escort?' + escorts':'')+' · '+html(o.destination)+'</b><strong>'+Math.floor(kit.scale*100)+'% now</strong></div>'+
+          '<progress max="1" value="'+kit.scale+'"></progress><small>'+Math.floor(strength.scale*100)+'% at '+(o.guard?'end of duty':'impact')+' with delivered supplies'+(o.need?' · Wagon ETA '+clock(o.seconds):' · Fully equipped')+'</small>'+
+          (o.need?cargo:'')+'</article>'
+      }).join('')+'<button id="supplyRoutes">Escort or intercept wagons ›</button>'
+  }
+  content.addEventListener('click',async e=>{
+    if(e.target.closest('#supplyRoutes'))return marketPanel.openRoutes(report.county)
+    const b=e.target.closest('[data-load]')
+    if(!b||b.disabled||dispatching)return
+    const {order,load,amount}=b.dataset
+    const county=report.county
+    dispatching=true
+    feedback='Dispatching…'
+    render()
+    const res=await shippingPanel.upgrade({id:crypto.randomUUID(),county,supply:order,good:load,amount:Number(amount)})
+    dispatching=false
+    feedback=res?.ok?amount+' '+load+' dispatched.':res?.error||'Check your latest marches.'
+    if(dialog.open&&report?.county===county)render()
+  })
   function movements(){
     const rows=report.movements
-    return heading('Marches & caravans',rows.length+' active')+
+    return supplyCards()+heading('Marches & caravans',rows.length+' active')+
       (rows.length?rows.map((m,i)=>{
         const group=m.good?fmt(m.amount)+' '+m.good:m.quantity+' '+unitName(m.kind,m.quantity)+(m.vehicles?' + '+m.vehicles+' × '+m.vehicle:'')+(m.escort?' + '+(m.cover??m.quantity)+' escorts':'')
         const leg=['siege','loot','rally'].includes(m.type)?'Impact '+localTime(m.arrival)+' ET · '+clock(m.arrival-m.start)+' out':['raid','escort'].includes(m.type)?'Convoy duty':m.type==='assemble'?'Awaiting launch':m.arrival===m.start?'Already stationed':clock(m.arrival-m.start)+' one way'
@@ -164,6 +205,7 @@ const mayorsDesk=(()=>{
   }
   function open(i=0,preferred=shippingPanel.county(),date='',home){
     tab=i
+    feedback=''
     followToday=!date
     day.value=date
     report=null

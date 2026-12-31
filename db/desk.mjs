@@ -21,9 +21,9 @@ export function dayRange(day){
   return [midnight(t),midnight(t+86400000)]
 }
 const trade=`SELECT CASE WHEN s.arrival<=? THEN ${stolen} ELSE 0 END AS stolen,s.sender,s.recipient,(SELECT price FROM market_offers m WHERE m.id=substr(s.id,3) AND s.id='m:'||m.id) AS price,s.origin,s.destination,s.vehicle,s.good,s.amount,s.departure,s.arrival,
- src.name AS fromName,dst.name AS toName
+ src.name AS fromName,CASE WHEN s.recipient=0 THEN 'Field supplies' ELSE dst.name END AS toName
  FROM shipments s JOIN cities src ON src.county=s.origin AND src.slot=s.sender
- JOIN cities dst ON dst.county=s.destination AND dst.slot=s.recipient
+ LEFT JOIN cities dst ON dst.county=s.destination AND dst.slot=s.recipient
  LEFT JOIN ${fights} f ON f.shipment=s.id WHERE (s.origin=? AND s.sender=? AND departure>=? AND departure<?)
  OR (s.destination=? AND s.recipient=? AND arrival>=? AND (arrival<? OR ?=1))
  ORDER BY s.departure DESC`
@@ -32,12 +32,12 @@ const trade=`SELECT CASE WHEN s.arrival<=? THEN ${stolen} ELSE 0 END AS stolen,s
 async function marches(db,county,slot,now){
   const active=statement=>db.prepare(statement).bind(county,slot,now)
   const sets=await db.batch([
-    active(`SELECT o.action AS type,s.destination,d.name,o.started AS start,s.arrival,
+    active(`SELECT o.action AS type,s.destination,CASE WHEN s.recipient=0 THEN 'Field supplies' ELSE d.name END AS name,o.started AS start,s.arrival,
       o.returned AS homeAt,o.kind,o.quantity,o.vehicles,s.vehicle FROM convoy_orders o JOIN shipments s ON s.id=o.shipment
-      JOIN cities d ON d.county=s.destination AND d.slot=s.recipient
+      LEFT JOIN cities d ON d.county=s.destination AND d.slot=s.recipient
       WHERE o.county=? AND o.slot=? AND o.returned>?`),
-    active(`SELECT s.vehicle AS type,s.destination,d.name,s.departure AS start,s.arrival AS arrival,
-       s.home_at AS homeAt,s.good,s.amount FROM shipments s JOIN cities d ON d.county=s.destination AND d.slot=s.recipient
+    active(`SELECT s.vehicle AS type,s.destination,CASE WHEN s.recipient=0 THEN 'Field supplies' ELSE d.name END AS name,s.departure AS start,s.arrival AS arrival,
+       s.home_at AS homeAt,s.good,s.amount FROM shipments s LEFT JOIN cities d ON d.county=s.destination AND d.slot=s.recipient
        WHERE s.origin=? AND s.sender=? AND s.home_at>?`),
     active(`SELECT s.vehicle AS type,s.origin AS destination,d.name,s.departure AS start,s.arrival AS arrival,
        s.home_at AS homeAt,s.good,s.amount FROM shipments s JOIN cities d ON d.county=s.origin AND d.slot=s.sender
@@ -78,6 +78,8 @@ export async function cityDesk(db,player,now,params,counties){
   const before=inventory(city.archive,start,{excludeOrdersAtBoundary:true})
   const after=inventory(city.archive,until,{excludeOrdersAtBoundary:until===end})
   const gold={earned:after.treasury.minted-before.treasury.minted+after.treasury.sales-before.treasury.sales,spent:after.treasury.spent-before.treasury.spent,balance:after.treasury.balance}
+  const tax={...after.treasury.tax}
+  for(const k of ['Count','King','received'])tax[k]-=before.treasury.tax[k]
   const output=Object.fromEntries(freightGoods.map(g=>[g,after.output[g]-before.output[g]]))
   const upkeep=Object.fromEntries(freightGoods.map(g=>[g,Number((after.spent[g]-before.spent[g]).toFixed(3))]))
   const intel=await cityIntelligence(db,player,county,now,start,end)
@@ -120,5 +122,5 @@ export async function cityDesk(db,player,now,params,counties){
       AND f.offense>0 AND (o.action='escort' OR f.guard<2*f.offense)`).bind(county,city.slot,player,start,end,now).all()
   battles.push(...encounters)
   battles.sort((a,b)=>b.returned-a.returned)
-  return json({county,slot:city.slot,incoming,movements,battles,name:city.name,first,day,today,now,gold,output,upkeep,shipments,...intel})
+  return json({county,slot:city.slot,incoming,movements,battles,name:city.name,first,day,today,now,gold,tax,output,upkeep,shipments,...intel})
 }
