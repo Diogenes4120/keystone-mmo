@@ -54,7 +54,7 @@ const holdings=`SELECT c.player,c.name,c.county,c.slot,(SELECT name FROM profile
  - COALESCE((SELECT sum(quantity) FROM battle_losses WHERE county=c.county AND slot=c.slot AND effective<=?),0)
  - COALESCE((SELECT sum(o.quantity) FROM convoy_orders o JOIN ${fights} f ON o.shipment=f.shipment
    WHERE o.county=c.county AND o.slot=c.slot AND o.action='raid' AND o.returned<=? AND f.guard>=2*f.offense),0) AS army
- FROM cities c ORDER BY (instr(c.county,' · ')>0),c.founded,c.rowid`
+ FROM cities c WHERE c.player<>'' ORDER BY (instr(c.county,' · ')>0),c.founded,c.rowid`
 
 export async function leaderboard(db,player,now,counties){
   const [sites,deliveries,victories]=await db.batch([
@@ -81,7 +81,7 @@ export async function leaderboard(db,player,now,counties){
     const price=county=>row.good===freightGoods[counties.get(county).region]?2:3
     owners.get(row.player).trade+=row.units*(price(row.destination)-price(row.origin))
   }
-  for(const row of victories.results)owners.get(row.victor).battles=row.battles
+  for(const row of victories.results)if(owners.has(row.victor))owners.get(row.victor).battles=row.battles
   const entries=[...owners.values()]
   for(const row of entries)row.economy=Math.round((row.economy+1e-9)*100)/100
   for(const metric of ['economy','army','trade','battles','world']){

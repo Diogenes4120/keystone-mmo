@@ -5,8 +5,9 @@ import {cityProvinces,titleRestriction} from '../shared/routes.mjs'
 const mainCounty=player=>`SELECT county FROM cities WHERE player=${player} AND instr(county,' · ')=0
   ORDER BY founded,rowid LIMIT 1`
 export async function challengeRestriction(db,player,holding){
-  const {results:[home]}=await db.prepare(mainCounty('?')).bind(player).all()
-  return titleRestriction(atlas,home?.county,holding)
+  const {results:[home]}=await db.prepare(`SELECT (${mainCounty('?')}) AS county,
+    EXISTS(SELECT 1 FROM cities WHERE player=? AND county LIKE '% · King') AS king`).bind(player,player).all()
+  return titleRestriction(atlas,home.county,holding,home.king)
 }
 
 // Pass the same map rules to the transaction that awards titles.
@@ -17,22 +18,34 @@ const eligibleHomes=JSON.stringify(Object.fromEntries([...cityProvinces(atlas).v
 // when no one is logged in. Recall allied guards and cancel unlaunched
 // rallies involving the estate before transferring it in one D1 transaction.
 export async function settleTitles(db,now){
-  const due='awarded=0 AND prize IS NOT NULL AND prize=destination AND target=1 AND returned<=?'
-  const check=await db.prepare('SELECT 1 FROM castle_events WHERE awarded=0 AND prize IS NOT NULL AND returned<=? LIMIT 1').bind(now).all()
-  if(!check.results.length)return
+  // Process returns chronologically even after long offline periods. A crown
+  // takes priority over a Count claim returning at the very same second.
+  const pending='awarded=0 AND prize IS NOT NULL AND returned<=?'
+  const {results}=await db.prepare(`SELECT id FROM castle_events WHERE ${pending}
+    ORDER BY returned,(prize LIKE '% · King') DESC,rowid`).bind(now).all()
+  for(const {id} of results)await settleClaim(db,id)
+}
+
+async function settleClaim(db,id){
+  // Every statement rechecks this event inside the same transaction. A
+  // concurrent sync that already awarded it makes this entire batch a no-op.
+  const due='id=? AND awarded=0 AND prize IS NOT NULL AND prize=destination AND target=1'
+  const succession=`WITH claim AS (SELECT prize,returned,commander FROM castle_events WHERE ${due}),
+    succession AS (
+      SELECT prize,returned FROM claim UNION ALL
+      SELECT c.county,s.returned FROM claim s JOIN cities c ON c.player=s.commander
+        WHERE s.prize LIKE '% · King' AND c.county LIKE '% · Count'
+    )`
   await db.batch([
-    // Existing rulers keep their estates. Old pending ordinary sieges only
-    // count as ordinary battles, even if an older client sent a prize.
-    db.prepare('UPDATE castle_events SET prize=NULL WHERE awarded=0 AND prize IS NOT NULL AND prize<>destination AND returned<=?').bind(now),
-    // Recheck the actual commander on return, including sieges already in flight.
-    // Undo an ineligible breach so the seat can still be challenged.
+    db.prepare('UPDATE castle_events SET prize=NULL WHERE id=? AND awarded=0 AND prize<>destination').bind(id),
+    // Undo a disallowed breach so the next eligible challenger can fight.
     db.prepare(`UPDATE castle_events SET prize=NULL,hp=hp+damage,damage=0
-      WHERE ${due} AND NOT EXISTS (
+      WHERE ${due} AND (NOT EXISTS (
         SELECT 1 FROM json_each(?) seat JOIN json_each(seat.value) home
         WHERE seat.key=castle_events.prize AND home.value=(${mainCounty('castle_events.commander')})
-      )`).bind(now,eligibleHomes),
-    db.prepare(`WITH succession AS (SELECT prize,returned FROM castle_events WHERE ${due}),
-      recalls AS (
+      ) OR EXISTS (SELECT 1 FROM cities c WHERE c.player=castle_events.commander AND
+        (c.county LIKE '% · King' OR (c.county LIKE '% · Count' AND castle_events.prize LIKE '% · Count'))))`).bind(id,eligibleHomes),
+    db.prepare(`${succession}, recalls AS (
         SELECT d.id,min(s.returned) AS atTime FROM deployments d
         JOIN succession s ON d.origin=s.prize OR d.destination=s.prize
           OR d.rally IN (SELECT id FROM deployments WHERE origin=s.prize AND id=rally)
@@ -41,14 +54,18 @@ export async function settleTitles(db,now){
         GROUP BY d.id
       )
       UPDATE deployments SET recalled=(SELECT atTime FROM recalls WHERE id=deployments.id)
-      WHERE id IN (SELECT id FROM recalls)`).bind(now),
-    db.prepare(`UPDATE market_offers SET canceled=(SELECT returned FROM castle_events WHERE ${due} AND prize=market_offers.county)
-      WHERE canceled IS NULL AND county IN (SELECT prize FROM castle_events WHERE ${due})
-      AND NOT EXISTS(SELECT 1 FROM shipments WHERE id='m:'||market_offers.id)`).bind(now,now),
+      WHERE id IN (SELECT id FROM recalls)`).bind(id),
+    db.prepare(`${succession} UPDATE market_offers SET canceled=(SELECT returned FROM claim)
+      WHERE canceled IS NULL AND county IN (SELECT prize FROM succession)
+      AND NOT EXISTS(SELECT 1 FROM shipments WHERE id='m:'||market_offers.id)`).bind(id),
+    // A vacant estate keeps its physical defenses and ledger. The empty
+    // owner cannot log in and is excluded from player and city listings.
+    db.prepare(`UPDATE cities SET player='' WHERE county LIKE '% · Count' AND player IN
+      (SELECT commander FROM castle_events WHERE ${due} AND prize LIKE '% · King')`).bind(id),
     db.prepare(`INSERT INTO cities(county,player,slot,name,founded,storage_since,upkeep_since,yields_since)
       SELECT prize,commander,1,CASE WHEN prize LIKE '% · King' THEN 'Royal Palace' ELSE 'Count’s Estate' END,
         returned,returned,returned,returned FROM castle_events WHERE ${due}
-      ON CONFLICT(county,slot) DO UPDATE SET player=excluded.player`).bind(now),
-    db.prepare('UPDATE castle_events SET awarded=1 WHERE '+due).bind(now)
+      ON CONFLICT(county,slot) DO UPDATE SET player=excluded.player`).bind(id),
+    db.prepare('UPDATE castle_events SET awarded=1 WHERE '+due).bind(id)
   ])
 }

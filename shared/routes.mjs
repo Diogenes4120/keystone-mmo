@@ -3,13 +3,14 @@ export const estateKey=(county,role)=>county+' · '+role
 export const baseCounty=key=>typeof key==='string'?key.split(' · ')[0]:key
 export const seatRole=key=>key?.split(' · ')[1]||''
 // Only a player's original regular city determines which seats they may lead a siege against.
-export function titleRestriction(world,home,holding){
+export function titleRestriction(world,home,holding,king=false){
   const role=seatRole(holding)
   if(!role)return ''
   const county=baseCounty(holding)
   const capital=world.provinces.find(p=>p.name===home)
   const target=world.provinces.find(p=>p.name===county)
   if(!target||!capital)return 'Found a main city before challenging a ruler.'
+  if(role==='Count'&&king)return 'A reigning King cannot claim a Count seat.'
   if(role==='Count')return home===county?'':'Your main city must be in '+county+' County to become Count.'
   const region=['Western','Central','Eastern'][target.region]
   return capital.region===target.region?'':'Your main city must be in the '+region+' region to become King.'

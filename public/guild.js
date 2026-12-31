@@ -50,7 +50,8 @@ const guildPanel=(()=>{
       warning?warning:!cover.ok?'Each cannon needs one non-cannon field escort. Select enough escorts or send fewer guns.':
       defend?'Arrives in '+march+'s. Adds '+(n*(fortStats(kind.value).defense+(cover.escort?fortStats(cover.escort).defense:0))*(dst.breached?1:2))+' defense on arrival. Reserves '+size+(isShip(kind.value)?' ship berth':' slot')+(size===1?'':'s')+' for 24 hours or until recalled.':
       (n*fieldPower(kind.value,cover.escort))+' attack'+(type.wall?' + '+(type.wall*n)+' direct wall damage':'')+'. '+
-      (dst.role?'The rally leader can win the '+dst.role+' estate. ':'The leader receives the loot. ')+(siege?'The leader launches the siege. You can recall troops before launch.':'Guild members have 30 minutes to join. Launch from Active orders before time runs out.')
+      (dst.role?'The rally leader can win the '+dst.role+' estate. ':'The leader receives the loot. ')+(siege?'The leader launches the siege. You can recall troops before launch.':'Guild members have 30 minutes to join. Launch from Active orders before time runs out.')+
+      (!siege?councilPanel.crownNotice(dst.county):'')
   }
   function choose(){
     const defend=mode==='defend'
@@ -107,7 +108,11 @@ const guildPanel=(()=>{
         if(dst&&!dst.breached&&!dst.ally){
           actions.append(button('Add troops',()=>{selectMode('rally',dst);el('guildForm').scrollIntoView({block:'nearest'})}))
           if(row.mine&&councilPanel.titleRule(dst.county))actions.append(element('small',councilPanel.titleRule(dst.county)))
-          else if(row.mine)actions.append(button('Launch siege',()=>post({castle:'siege',rally:row.id,county:row.origin,destination:row.destination,target:row.target})))
+          else if(row.mine){
+            const notice=councilPanel.crownNotice(dst.county)
+            if(notice)actions.append(element('small',notice))
+            actions.append(button('Launch siege',()=>post({castle:'siege',rally:row.id,county:row.origin,destination:row.destination,target:row.target})))
+          }
         }else actions.append(element('small','Target unavailable. Recall your troops.'))
         card.append(actions)
       }

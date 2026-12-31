@@ -4,7 +4,8 @@ const cityPanel = (() => {
   const input = el('cityName'), submit = el('foundCity'), error = el('cityError')
   let chosen,county, cities = null, saving = false, version = 0
   const here = () => (cities || []).filter(c => c.county === county)
-  const canBuild = () => cities && here().length < 5 && !here().some(c => c.mine||c.slot===chosen)
+  const home = () => cities?.find(c => c.mine&&!seatRole(c.county))
+  const canBuild = () => cities && !home() && here().length < 5 && !here().some(c => c.slot===chosen)
 
   function paint() {
     const rows = here(), own = rows.find(c => c.mine)
@@ -15,9 +16,9 @@ const cityPanel = (() => {
     el('occupancy').textContent = count
     button.title = 'View all holdings in ' + county + ' County'+(own?' · '+own.name:'')
     if (!dialog.open) return
-    el('cityTitle').textContent = own ? 'Your city' : rows.length === 5 ? 'County full' : 'Build city'
+    el('cityTitle').textContent = home() ? 'Your city' : rows.length === 5 ? 'County full' : 'Build city'
     el('cityLocation').textContent = county + ' County' + (chosen?' · Holding '+chosen:count ? ' · ' + count : '')
-    if(cities&&!canBuild()&&!saving)error.textContent='That holding is no longer available. Choose an empty plot.'
+    if(cities&&!canBuild()&&!saving)error.textContent=home()?'Your city is in '+home().county+' County. Each player can found only one city.':'That holding is no longer available. Choose an empty plot.'
     el('cityFields').hidden = !!cities && !canBuild()
     submit.hidden = !!cities && !canBuild()
     submit.disabled = !canBuild() || saving || !input.value.trim()

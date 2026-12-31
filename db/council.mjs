@@ -9,7 +9,7 @@ const roster=`SELECT c.player,c.county,c.slot,c.name,p.name AS displayName,g.cod
  max(c.protected_until) OVER (PARTITION BY c.player) AS shield,
  g.rowid=(SELECT min(h.rowid) FROM guild_members h WHERE h.code=g.code) AS treasurer
  FROM cities c LEFT JOIN profiles p ON p.player=c.player LEFT JOIN guild_members g ON g.player=c.player
- ORDER BY instr(c.county,' · ')>0,c.founded,c.rowid`
+ WHERE c.player<>'' ORDER BY instr(c.county,' · ')>0,c.founded,c.rowid`
 const trades=`FROM shipments s JOIN market_offers m ON s.id='m:'||m.id`
 const bank=`FROM civic_orders WHERE action IN ('deposit','grant') AND subject=`
 const status=(r,now)=>!r||r.expires&&r.expires<=now?'neutral':r.status

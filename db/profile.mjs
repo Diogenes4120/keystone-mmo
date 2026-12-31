@@ -76,7 +76,7 @@ export async function profileApi(request,db,player,now=Math.floor(Date.now()/100
   let subject=player
   if(params.has('home')){
     const home=params.get('home')
-    const {results:[c]}=await db.prepare("SELECT player FROM cities WHERE county||'/'||slot=?").bind(home).all()
+    const {results:[c]}=await db.prepare("SELECT player FROM cities WHERE player<>'' AND county||'/'||slot=?").bind(home).all()
     if(!c)return fail('Holding not found.',404)
     subject=c.player
   }

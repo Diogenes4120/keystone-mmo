@@ -66,12 +66,13 @@ const shippingPanel = (() => {
     el('terrain').textContent=!sea?'Landlocked · Wagons travel 10% faster.':mode==='caravel'?'Coastal · Caravels sail 10% faster to other coastal counties.':'Coastal · Wagons travel at normal speed. Caravels get +10%.'
     if(city?.bonus&&mode==='wagon')el('terrain').textContent+=' Title · +'+(city.bonus*100)+'% land speed.'
     const destinations=(data?.cities||[]).filter(c=>c.county!==county&&(mode==='wagon'||baseCounty(c.county)!==baseCounty(county)&&coastal(c.county)))
+    const home=data?.cities.find(c=>c.mine&&!c.role)
     const allow=!!city&&destinations.length>0
     el('shipPrompt').textContent=!data?'Loading cities…':!city?'Build a city in this county to send goods.':!destinations.length?
-        (mode==='caravel'?'A caravel needs a city in another coastal county.':'Build a city in another county or wait for another player to build one.'):''
+        (mode==='caravel'?'A caravel needs a city in another coastal county.':'No other holdings are available for delivery yet.'):''
     el('shipPrompt').hidden=allow
-    el('buildFirst').hidden=!data||!!city||data.cities.filter(c=>c.county===county).length===5
-    if(data&&!city&&el('buildFirst').hidden)el('shipPrompt').textContent='This county is full. Select a county where you own a city.'
+    el('buildFirst').hidden=!data||!!city||!!home||data.cities.filter(c=>c.county===county).length===5
+    if(data&&!city&&el('buildFirst').hidden)el('shipPrompt').textContent=home?'Select your city in '+home.county+' County to send goods.':'This county is full. Choose a county with a vacant holding.'
     form.hidden=!allow
     if(allow){
       options(dest,destinations.sort((a,b)=>b.mine-a.mine).map(c=>[key(c),c.name+' · '+c.county+(c.mine?' (yours)':' #'+c.slot)]))

@@ -208,6 +208,8 @@ const councilPanel=(()=>{
     el('bankOpen').textContent='Treasury · '+fmt(m.bank)+' Gold'
     paint()
   }
-  const titleRule=seat=>titleRestriction(atlas,people().find(p=>p.mine)?.county,seat)
-  return {sync,open,holding,block,titleRule}
+  const holds=role=>data?.cities.some(c=>c.mine&&c.role===role)
+  const titleRule=seat=>titleRestriction(atlas,people().find(p=>p.mine)?.county,seat,holds('King'))
+  const crownNotice=seat=>seatRole(seat)==='King'&&holds('Count')?' Winning the crown releases your Count estate.':''
+  return {sync,open,holding,block,titleRule,crownNotice}
 })()

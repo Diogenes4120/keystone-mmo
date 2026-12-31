@@ -118,6 +118,9 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   for(const [time,seat,owner] of log.titles){
     if(time>now)continue
     events.push({time,apply:()=>{
+      // Winning a crown relinquishes the prior estate permanently. Replay
+      // that transition at its original time, even if the crown later falls.
+      for(const [place,who] of holders)if(who===owner)holders.delete(place)
       holders.set(seat,owner)
       const ruler=province.seat?holders.get(log.county):log.owner
       bonus=0

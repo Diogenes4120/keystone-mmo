@@ -6,7 +6,7 @@ import {archiveSql,inventory,balancesFor,versionGuard} from './storage.mjs'
 const launch=now=>`INSERT INTO spy_missions
  (id,origin,sender,destination,target,kind,skill,specialty,departed,observed,returned,detected,wiped,commander)
  SELECT ?,src.county,src.slot,dst.county,dst.slot,?,?,?,?,?,?,?,CASE WHEN src.player<>dst.player THEN ? ELSE 0 END,src.player
- FROM cities src JOIN cities dst ON dst.county=? AND dst.slot=?
+ FROM cities src JOIN cities dst ON dst.county=? AND dst.slot=? AND dst.player<>''
  WHERE src.county=? AND src.player=? AND (src.county<>dst.county OR src.slot<>dst.slot)
  AND (src.player=dst.player OR ${canFight('src.player','dst.player',now)})
  AND ${versionGuard('src')} ON CONFLICT DO NOTHING`

@@ -160,9 +160,14 @@ const holdingsPanel=(()=>{
     }else if(picked){
       title=target?.name||'Vacant holding '+picked
       if(!target){
-        note=own?'You already have a city in this county.':'Found your city on this plot.'
-        if(!own)add('Build city',()=>cityPanel.build(picked))
-        else add('My holding',()=>{picked=own.slot;paint()})
+        const home=data.cities.find(c=>c.mine&&!c.role)
+        note=home?'Your city is in '+home.county+' County. You can hold one city and one title.':'Choose carefully. You can found only one city in the realm.'
+        if(!home)add('Build city',()=>cityPanel.build(picked))
+        else add('My holding',()=>{
+          if(!own)enterCounty(atlas.provinces.find(q=>q.name===home.county))
+          picked=home.slot
+          paint()
+        })
       }else if(target.mine){
         const c=target.castle
         note='Your city · '+c.hp+'/'+c.maxHp+' HP · '+c.defense+' defense'

@@ -5,13 +5,14 @@ const json = (data, status = 200) => Response.json(data, {
   status, headers: {'Cache-Control':'private, no-store'}
 })
 
-// Pick and claim a free slot in a single SQLite statement. The unique keys
+// Pick and claim a free slot in a single SQLite statement. The ownership check and unique keys
 // enforce both limits even for simultaneous requests and retries.
 const claim = `INSERT INTO cities (county, player, name, founded, upkeep_since, yields_since, protected_until, slot)
-  SELECT ?, ?, ?, unixepoch(), unixepoch(), unixepoch(), CASE WHEN EXISTS(SELECT 1 FROM cities WHERE player=?) THEN 0 ELSE unixepoch()+259200 END, slot FROM (
+  SELECT ?, ?, ?, unixepoch(), unixepoch(), unixepoch(), unixepoch()+259200, slot FROM (
     SELECT 1 AS slot UNION ALL SELECT 2 UNION ALL SELECT 3
     UNION ALL SELECT 4 UNION ALL SELECT 5
-  ) WHERE slot NOT IN (SELECT slot FROM cities WHERE county = ?)
+  ) WHERE NOT EXISTS(SELECT 1 FROM cities WHERE player=? AND instr(county,' · ')=0)
+  AND slot NOT IN (SELECT slot FROM cities WHERE county = ?)
   AND (? IS NULL OR slot=?) ORDER BY slot LIMIT 1 ON CONFLICT DO NOTHING`
 
 const read = `SELECT county, slot, name, player = ? AS mine FROM cities WHERE instr(county,' · ')=0 ORDER BY county, slot`
@@ -41,6 +42,6 @@ export async function citiesApi(request, db, player) {
   ])
   const cities = snapshot.results
   if (created.meta.changes >= 1) return json({cities},201)
-  const mine = cities.some(c=>c.county===county && c.mine)
-  return json({cities,error:mine?"You already have a city here.":slot?"That holding is already taken.":"This county is full."},409)
+  const mine = cities.find(c=>c.mine)
+  return json({cities,error:mine?'You already have a city in '+mine.county+' County. Each player can found only one city.':slot?"That holding is already taken.":"This county is full."},409)
 }

@@ -43,8 +43,8 @@ const siegePanel=(()=>{
     const rules=el('titleRules')
     rules.hidden=!claim
     if(claim){
-      rules.textContent=restriction||(dst.vacant?'Vacant holding · Level 1 Star Castle. ':'Held by '+dst.ruler+'. ')+
-        'Break the walls and defeat the garrison here to become '+dst.role+'. The estate passes to you when your troops return.'
+      rules.textContent=restriction||(dst.vacant?'Vacant holding. ':'Held by '+dst.ruler+'. ')+
+        'Break the walls and defeat the garrison here to become '+dst.role+'. The estate passes to you when your troops return.'+councilPanel.crownNotice(claim)
     }
     const loot=!claim&&!!dst?.breached,available=src?.troops[kind]||0
     const valid=!!plan&&Number.isInteger(n)&&n>0&&n<=available

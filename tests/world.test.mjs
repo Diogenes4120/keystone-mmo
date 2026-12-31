@@ -21,11 +21,11 @@ function setup(){
   }
   return {found,call}
 }
-test('First founding announces the player once to everyone. A second city and failed claims do not announce',async()=>{
+test('First founding announces the player once to everyone. Blocked attempts to found a second city do not announce',async()=>{
   const {found,call}=setup()
   assert.equal(await found(1),201)
   assert.equal(await found(1),409)
-  assert.equal(await found(1,'Erie'),201)
+  assert.equal(await found(1,'Erie'),409)
   const before=(await call(1)).community.world
   assert.equal(before.length,1)
   assert.equal(before[0].from,'Centre/1')

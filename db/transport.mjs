@@ -24,7 +24,7 @@ const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control
 const dispatch=`INSERT INTO shipments
   (id,origin,sender,destination,recipient,vehicle,good,amount,departure,arrival,home_at,merchant,customer)
  SELECT ?,src.county,src.slot,dst.county,dst.slot,?,?,?,?,?,?,src.player,dst.player
- FROM cities src JOIN cities dst ON dst.county=? AND dst.slot=?
+ FROM cities src JOIN cities dst ON dst.county=? AND dst.slot=? AND dst.player<>''
  WHERE src.county=? AND src.player=? AND src.founded IS NOT NULL
  AND ${versionGuard('src')} AND ${versionGuard('dst')}
  ON CONFLICT(id) DO NOTHING`
@@ -143,7 +143,7 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
         ORDER BY COALESCE(impact,happened) DESC,rowid DESC LIMIT 1),0) AS breached,
       CASE WHEN player=? OR (EXISTS(SELECT 1 FROM castle_events e WHERE e.settled=0 AND e.destination=c.county AND e.target=c.slot)
         AND EXISTS(SELECT 1 FROM guild_members a JOIN guild_members b ON a.code=b.code WHERE a.player=? AND b.player=c.player))
-        THEN ${archiveSql} END AS archive FROM cities c ORDER BY county,slot`).bind(player,player,player,now,player,player,player),
+        THEN ${archiveSql} END AS archive FROM cities c WHERE c.player<>'' ORDER BY county,slot`).bind(player,player,player,now,player,player,player),
     db.prepare(trips).bind(now,player,player,player,player,now-86400),
     ...guildReads(db,player,now),
     db.prepare(offersSql).bind(player),

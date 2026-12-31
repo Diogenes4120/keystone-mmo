@@ -24,7 +24,7 @@ export function guildReads(db,player,now){
 const enroll=now=>`INSERT INTO deployments(id,guild,rally,origin,sender,destination,target,kind,quantity,started,expires,escort,march,land_bonus,commander)
  SELECT ?,g.code,?,src.county,src.slot,dst.county,dst.slot,?,?,?,?,?,?,?,src.player
  FROM cities src JOIN guild_members g ON g.player=src.player
- JOIN cities dst ON dst.county=? AND dst.slot=? AND dst.player<>src.player
+ JOIN cities dst ON dst.county=? AND dst.slot=? AND dst.player<>src.player AND dst.player<>''
  LEFT JOIN guild_members ally ON ally.player=dst.player
  WHERE src.county=? AND src.player=? AND g.code=?
  AND ((? IS NULL AND ally.code=g.code) OR (? IS NOT NULL AND ally.code IS NOT g.code AND ${canFight('src.player','dst.player',now)}))
