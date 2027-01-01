@@ -43,7 +43,10 @@ export async function api(request,env){
   const player=await linkedPlayer(env.DB,identity.subject)
   if(!player)return fail('Please log in again.',401)
   const now=Math.floor(Date.now()/1000)
-  if(path==='/api/cities' || path==='/api/vacation' || (write&&path==='/api/profile')){
+  const due=await env.DB.prepare(`SELECT 1 FROM holidays WHERE ended IS NULL AND started<=?
+    UNION ALL SELECT 1 FROM town_activity a WHERE seen<=? AND EXISTS(SELECT 1 FROM cities WHERE player=a.player)
+    AND NOT EXISTS(SELECT 1 FROM holidays WHERE player=a.player AND ended IS NULL) LIMIT 1`).bind(now-90*86400,now-30*86400).all()
+  if(due.results.length){
     await settleBattles(env.DB,now)
     await sweep(env.DB,now)
   }

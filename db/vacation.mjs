@@ -12,16 +12,25 @@ const busy=[
 const idle='NOT EXISTS(SELECT 1 FROM cities c WHERE c.player=clock.owner AND ('+busy+'))'
 const free="NOT EXISTS(SELECT 1 FROM holidays h WHERE h.player=clock.owner AND ended IS NULL)"
 export async function sweep(db,now){
-  return db.prepare(`WITH clock(owner,ts) AS (SELECT player,? FROM town_activity WHERE seen<=?)
+  // Record the time protection actually lapsed, even after delayed maintenance.
+  const limit=90*day
+  const results=await db.batch([
+    db.prepare(`UPDATE town_activity SET seen=max(seen,(SELECT max(started)+? FROM holidays
+      WHERE player=town_activity.player AND ended IS NULL))
+      WHERE player IN (SELECT player FROM holidays WHERE ended IS NULL AND started<=?)`).bind(limit,now-limit),
+    db.prepare('UPDATE holidays SET ended=started+? WHERE ended IS NULL AND started<=?').bind(limit,now-limit),
+    db.prepare(`WITH clock(owner,ts) AS (SELECT player,? FROM town_activity WHERE seen<=?)
     DELETE FROM cities WHERE instr(county,' · ')=0 AND player<>'' AND player IN
-    (SELECT owner FROM clock WHERE ${free} AND ${idle})`).bind(now,now-30*day).run()
+    (SELECT owner FROM clock WHERE ${free} AND ${idle})`).bind(now,now-30*day)
+  ])
+  return results[2]
 }
 export async function touch(db,player,now){
   await db.prepare('UPDATE town_activity SET seen=max(seen,?) WHERE player=?').bind(now,player).run()
 }
 export async function status(db,player){
   const {results:[h]}=await db.prepare('SELECT started FROM holidays WHERE player=? AND ended IS NULL LIMIT 1').bind(player).all()
-  return h?{unlock:h.started+7*day}:null
+  return h?{unlock:h.started+7*day,expires:h.started+90*day}:null
 }
 export async function vacation(db,player,now,action){
   if(action==='end'){

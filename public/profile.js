@@ -70,9 +70,9 @@ const playerCard=(()=>{
       const locked=vacation&&Date.now()<vacation.unlock*1000
       button.textContent=vacation?'Return to play':'Start vacation'
       button.disabled=!!locked
-      const rules='Your holdings are protected from attack and inactivity removal. Production, upkeep, trade and orders stop. Open listings close. You must return manually after at least 7 days.'
+      const rules='Your holdings are protected from attack and inactivity removal. Production, upkeep, trade and orders stop. Open listings close. You can return after 7 days. Vacation ends automatically after 90 days. Attacks and production resume then. After 30 more inactive days your town is removed.'
       panel.replaceChildren(info(vacation?'Vacation active':'Vacation mode',vacation?
-        rules+' Earliest return '+new Date(vacation.unlock*1000).toLocaleString()+'.':
+        rules+' Earliest return '+new Date(vacation.unlock*1000).toLocaleString()+'. Automatic return '+new Date(vacation.expires*1000).toLocaleString()+'.':
         'After 30 inactive days outside vacation your town is removed and your seat released. Your account stays. Vacation rules — '+rules+' Finish all orders and trips first.'),button)
       panel.hidden=false
       button.onclick=async()=>{
