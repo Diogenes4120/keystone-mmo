@@ -1,7 +1,7 @@
 const marketPanel=(()=>{
   const el=id=>document.getElementById(id)
-  const dialog=el('market'),city=el('tradeCity'),goods=el('offerGood'),vehicle=el('offerVehicle')
-  const qty=el('offerQty'),price=el('offerPrice'),form=el('offerForm'),list=el('lots')
+  const dialog=el('market'),city=el('tradeCity'),picker=cargoPicker(el('offerGoods')),vehicle=el('offerVehicle')
+  const price=el('offerPrice'),form=el('offerForm'),list=el('lots')
   const filter=el('filterGood'),status=el('marketFeedback'),tabs=[el('browseLots'),el('sellLots'),el('myLots'),el('tradeRoutes')]
   let data,tab=0,busy=false
   const fmt=n=>n.toLocaleString('en-US')
@@ -16,47 +16,43 @@ const marketPanel=(()=>{
     n.className=cls
     return n
   }
-  for(const good of freightGoods){
-    goods.add(new Option(good,good))
-    filter.add(new Option(good,good))
-  }
-  function capacity(c){
-    const v=vehicle.value
-    return Math.min(c.stock[goods.value],c.availableFleet[v]*shippingPanel.vehicles[v].capacity,1000000)
-  }
+  for(const good of freightGoods)filter.add(new Option(good,good))
   function quote(){
     const c=here()
     if(!c)return
-    const n=qty.valueAsNumber,p=price.valueAsNumber,v=vehicle.value,max=capacity(c)
-    const valid=n>=1&&n<=max&&Number.isInteger(n)&&Number.isInteger(p)&&p>=1&&p<=1000000
-    qty.max=Math.max(1,max)
-    el('postOffer').disabled=busy||!valid
-    el('offerQuote').textContent=fmt(c.stock[goods.value])+' '+goods.value+' in stock · Max '+fmt(max)+' to sell. '+
-      (!max?'Choose goods and transport with available capacity.':!valid?'Enter a valid quantity and total price.':
-      'Reserves '+fleets(v,n)+' · '+(p/n).toLocaleString('en-US',{maximumSignificantDigits:4})+' Gold per unit.')
+    const {amount,cargo,summary,error}=picker.quote(c,vehicle.value,busy)
+    const p=price.valueAsNumber
+    const priced=Number.isSafeInteger(p)&&p>=1&&p<=1000000
+    el('postOffer').disabled=busy||!!error||!priced
+    el('offerQuote').textContent=summary+'\n'+(error||(!priced?'Enter a whole Gold price for the lot.':
+      fmt(p)+' Gold total · '+(p/amount).toLocaleString('en-US',{maximumSignificantDigits:4})+' Gold per unit on average'))
+    return cargo
   }
   function offerRow(lot,c){
     const size=convoySize(lot.vehicle,lot.amount)
     const article=node('article','','lot')
-    const icon=node('i','','item '+lot.good.toLowerCase())
+    const items=cargoLines(lot.good,lot.amount),labelText=cargoText(items)
     const desc=node('div','')
-    const label=node('b',fmt(lot.amount)+' '+lot.good)
-    label.append(node('strong',' · '+fmt(lot.price)+' Gold'))
-    desc.append(label,node('small',lot.name+' · '+lot.county))
+    for(const [g,n] of items){
+      const line=node('b','','lotLine')
+      line.append(node('i','','item '+g.toLowerCase()),node('span',fmt(n)+' '+g))
+      desc.append(line)
+    }
+    desc.append(node('strong',fmt(lot.price)+' Gold total'),node('small',lot.name+' · '+lot.county))
     const action=node('button',lot.mine?'Cancel':'Accept',lot.mine?'':'goldBtn')
     const time=c&&!lot.mine?shippingPanel.marketTime(lot,c):0
     const reason=lot.mine?'':!c?'Found a city first':!time?'Requires a different coastal county':
       c.availableFleet[lot.vehicle]<size?'Not enough free '+lot.vehicle+'s':
       c.treasury.balance<lot.price?'Need '+fmt(lot.price-c.treasury.balance)+' more Gold':
-      c.storehouse.capacity-c.stock[lot.good]-c.reserved[lot.good]<lot.amount?'Not enough storage':''
+      items.some(([g,n])=>c.storehouse.capacity-c.stock[g]-c.reserved[g]<n)?'Not enough storage':''
     desc.append(node('small',fleets(lot.vehicle,lot.amount)+(lot.mine?' reserved':time?' · '+timer(time)+' to delivery':'')+
-      ' · '+(lot.price/lot.amount).toLocaleString('en-US',{maximumSignificantDigits:4})+' Gold/unit'))
+      ' · '+(lot.price/lot.amount).toLocaleString('en-US',{maximumSignificantDigits:4})+' Gold/unit'+(items.length>1?' avg.':'')))
     if(reason)desc.append(node('small',reason,'lotWarning'))
     action.disabled=busy||!!reason
-    action.setAttribute('aria-label',action.textContent+' '+lot.amount+' '+lot.good+' for '+lot.price+' Gold')
+    action.setAttribute('aria-label',action.textContent+' '+labelText+' for '+lot.price+' Gold')
     action.onclick=()=>order({market:lot.mine?'cancel':'accept',county:lot.mine?lot.county:c.county,id:lot.id},
-      lot.mine?'Offer canceled. Goods and transport released.':'Purchased '+lot.amount+' '+lot.good+' for '+lot.price+' Gold. Choose an escort below.')
-    article.append(icon,desc,action)
+      lot.mine?'Offer canceled. Goods and transport released.':'Purchased '+labelText+' for '+lot.price+' Gold. Choose an escort below.')
+    article.append(desc,action)
     return article
   }
   const board=el('routeBoard')
@@ -99,7 +95,8 @@ const marketPanel=(()=>{
     summary.append(node('b',s.origin+' → '+s.destination),node('small',s.fromName+' → '+s.toName))
     head.append(pic,summary,eta)
     const meta=node('div','','routeMeta')
-    meta.append(node('i','','item '+s.good.toLowerCase()),node('b',fmt(s.amount)+' '+s.good),node('span',
+    for(const [g,n] of cargoLines(s.good,s.amount))meta.append(node('i','','item '+g.toLowerCase()),node('b',fmt(n)+' '+g))
+    meta.append(node('span',
       (s.guard===null?'Escort unknown':s.guard+' defense')+(s.engaged?' · Under attack':s.posted?' · '+s.posted+' sent':raid?'':s.own?' · Yours':' · Guild')))
     const hint=node('p','','routeHint')
     const controls=old?.querySelector('.patrol')||node('details','','patrol')
@@ -118,7 +115,7 @@ const marketPanel=(()=>{
       eta.textContent=left?timer(left):'Arrived'
       const {error,seconds:march,power,quantity}=patrolPlan(picker.read(),c,net,s)
       const warning=!left?'Delivery complete.':error||(march>=left?'Too far to reach before delivery. Select a closer city or faster units.':
-        raid&&!load?'Free up '+s.vehicle+' capacity and space for '+s.good+'.':'')
+        raid&&!load?'Free up '+s.vehicle+' capacity and storage for the loot.':'')
       const reach=march?' · '+timer(march)+' to reach':''
       hint.textContent=warning||(raid?power+' attack · Up to '+load+' goods · '+fleets(s.vehicle,load)+(s.guard!==null&&s.guard>=2*power?' · Wipeout risk':s.guard!==null&&s.guard>=power?' · Outmatched':''):'+'+power+' defense · Guards stay until the return trip ends')+reach
       go.disabled=busy||!!warning
@@ -163,11 +160,11 @@ const marketPanel=(()=>{
     if(!form.hidden){
       vehicle.options[1].disabled=!shippingPanel.coastal(c.county)
       if(vehicle.selectedOptions[0]?.disabled)vehicle.value='wagon'
-      for(const field of [goods,qty,price,vehicle])field.disabled=busy
+      for(const field of [price,vehicle])field.disabled=busy
       quote()
     }else{
-      const offers=(data?.offers||[]).filter(m=>tab===2?m.mine:!m.mine&&(!filter.value||filter.value===m.good))
-      offers.sort((a,b)=>a.good.localeCompare(b.good)||a.price/a.amount-b.price/b.amount)
+      const offers=(data?.offers||[]).filter(m=>tab===2?m.mine:!m.mine&&(!filter.value||cargoLines(m.good,m.amount).some(([g])=>g===filter.value)))
+      offers.sort((a,b)=>cargoLines(a.good,a.amount)[0][0].localeCompare(cargoLines(b.good,b.amount)[0][0])||a.price/a.amount-b.price/b.amount)
       el('lotCount').textContent=offers.length+(offers.length===1?' offer':' offers')
       list.replaceChildren(...offers.map(m=>offerRow(m,c)))
       if(!offers.length)list.append(node('p',!data?'Loading offers…':tab===2?'You have no open offers.':filter.value?'No offers for '+filter.value+'.':'No goods for sale yet. Post the first offer.','marketEmpty'))
@@ -183,7 +180,7 @@ const marketPanel=(()=>{
     const response=await shippingPanel.upgrade(payload)
     busy=false
     if(response?.ok){
-      if(payload.market==='post')tab=2
+      if(payload.market==='post'){picker.reset();tab=2}
       if(payload.market==='accept')tab=3
       status.textContent=notice
     }else{
@@ -196,15 +193,17 @@ const marketPanel=(()=>{
   }
   form.onsubmit=e=>{
     e.preventDefault()
-    if(!here()||el('postOffer').disabled)return
-    order({market:'post',county:city.value,good:goods.value,vehicle:vehicle.value,amount:qty.valueAsNumber,price:price.valueAsNumber,id:crypto.randomUUID()},'Offer posted. The lot and transport are reserved.')
+    const cargo=quote()
+    if(!cargo||el('postOffer').disabled)return
+    order({market:'post',county:city.value,cargo,vehicle:vehicle.value,price:price.valueAsNumber,id:crypto.randomUUID()},'Offer posted. The lot and transport are reserved.')
   }
   form.oninput=quote
-  for(const input of [city,filter])input.onchange=()=>{status.textContent='';paint()}
+  for(const input of [city,filter])input.onchange=()=>{if(input===city)picker.reset();status.textContent='';paint()}
   tabs.forEach((btn,i)=>btn.onclick=()=>{if(!busy){tab=i;status.textContent='';paint();shippingPanel.refresh()}})
   el('reloadMarket').onclick=()=>{status.textContent='';shippingPanel.refresh()}
   el('closeMarket').onclick=()=>dialog.close()
   el('marketTab').onclick=()=>{
+    picker.reset()
     dialog.showModal()
     tab=0
     filter.value=''

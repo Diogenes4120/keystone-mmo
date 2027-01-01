@@ -149,3 +149,26 @@ export function marketRoute(net,from,to,vehicle,sellerBonus=0,buyerBonus=0){
   const a=net.route(from,to,vehicle,sellerBonus),b=net.route(to,from,vehicle,buyerBonus)
   return a&&b?Math.max(a.seconds,b.seconds):0
 }
+
+// A lot has one price, route and reservation. Keep the original single-good
+// representation and encode only mixed loads, in a stable resource order.
+export function packCargo(body){
+  const {cargo,good,amount}=body
+  if(cargo===undefined){
+    if(!freightGoods.includes(good)||!Number.isSafeInteger(amount)||amount<1||amount>1000000)return null
+    return {good,amount,items:[{name:good,amount}]}
+  }
+  if(!cargo||typeof cargo!=='object'||Array.isArray(cargo)||good!==undefined||amount!==undefined)return null
+  const items=[]
+  let total=0
+  for(const name of freightGoods){
+    if(!Object.hasOwn(cargo,name))continue
+    const n=cargo[name]
+    if(!Number.isSafeInteger(n)||n<1||n>1000000)return null
+    total+=n
+    items.push({name,amount:n})
+  }
+  if(!total||total>1000000||items.length!==Object.keys(cargo).length)return null
+  const packed=items.length===1?items[0].name:JSON.stringify(Object.fromEntries(items.map(i=>[i.name,i.amount])))
+  return {good:packed,amount:total,items}
+}

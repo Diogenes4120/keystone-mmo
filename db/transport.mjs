@@ -6,7 +6,7 @@ import {convoyRead,convoyAction,visibleConvoys} from './convoys.mjs'
 import {fights,stolen} from './convoy-sql.mjs'
 import {settleBattles,incomingSql,warnings} from './battles.mjs'
 import {atlas} from '../shared/map.mjs'
-import {createTravel,freightGoods,cityProvinces,seatRole} from '../shared/routes.mjs'
+import {createTravel,freightGoods,packCargo,convoySize,cityProvinces,seatRole} from '../shared/routes.mjs'
 import {upgradeAction,vehicleAction} from './production.mjs'
 import {archiveSql,inventory,versionGuard,balancesFor,roomFor,spendingVersion} from './storage.mjs'
 import {offersSql,marketAction} from './market.mjs'
@@ -122,20 +122,22 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
       if(!action)return json({error:military?'Select a valid troop type and quantity.':body?.vehicle!==undefined?'Choose a vehicle available in this county.':'Choose a building below level 50.'},400)
       actions.push(action)
     }else{
-      const {origin,destination,recipient,vehicle,good,amount,id}=body||{}
+      const {origin,destination,recipient,vehicle,id}=body||{}
       if(!counties.has(origin)||!counties.has(destination))return json({error:'Choose a valid city.'},400)
       if(!Number.isInteger(recipient)||recipient<1||recipient>5)return json({error:"Choose a valid recipient."},400)
       const [source,recipientState]=await balancesFor(db,player,origin,now,destination,recipient)
       const route=travel.route(origin,destination,vehicle,source?.bonus)
       if(!route)
         return json({error:'Choose a valid route to another county.'},400)
-      if(!freightGoods.includes(good)||!Number.isInteger(amount)||amount<1||amount>travel.vehicles[vehicle].capacity)
+      const load=packCargo(body)
+      if(!load||load.amount>travel.vehicles[vehicle].capacity*Math.max(1,source?.availableFleet[vehicle]||0))
         return json({error:'Check your goods and cargo limit.'},400)
       if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id))return json({error:'Invalid shipment.'},400)
-      storageFull=source&&recipientState&&!roomFor(recipientState,good,amount)
+      const {items,good,amount}=load
+      storageFull=source&&recipientState&&items.some(i=>!roomFor(recipientState,i.name,i.amount))
       actions.push(db.prepare(dispatch).bind(id,vehicle,good,amount,now,now+route.seconds,now+2*route.seconds,
         destination,recipient,origin,player,
-        source?.availableFleet[vehicle]>0?spendingVersion(source,[{name:good,amount}]):-1,storageFull?-1:recipientState?.version??-1))
+        source?.availableFleet[vehicle]>=convoySize(vehicle,amount)?spendingVersion(source,items):-1,storageFull?-1:recipientState?.version??-1))
     }
   }
   const firstRead=actions.length

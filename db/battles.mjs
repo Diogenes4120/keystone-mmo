@@ -104,8 +104,16 @@ export async function settleBattles(db,now){
     const r=fight(e,src,dst)
     const query=`UPDATE castle_events SET attack=?,defense=?,hp=?,damage=?,wiped=?,prize=?,haul=?,outcome=?,settled=1
       WHERE id=? AND settled=0 AND ${check('src')} AND ${vacant?'NOT EXISTS(SELECT 1 FROM cities WHERE county=?)':check('dst')}`
-    const result=await db.prepare(query).bind(r.attack,r.defense,r.hp,r.damage,Number(r.wiped),r.prize,r.haul,JSON.stringify(r.outcome),
-      e.id,e.origin,e.sender,src.version,e.destination,...(vacant?[]:[e.target,dst.version])).run()
+    const resolve=db.prepare(query).bind(r.attack,r.defense,r.hp,r.damage,Number(r.wiped),r.prize,r.haul,JSON.stringify(r.outcome),
+      e.id,e.origin,e.sender,src.version,e.destination,...(vacant?[]:[e.target,dst.version]))
+    // The single-good trigger cannot see inside a bundled lot. Cancel the
+    // entire unsold bundle atomically if the successful impact took any part.
+    const result=!r.haul?await resolve.run():(await db.batch([resolve,db.prepare(`UPDATE market_offers AS m SET canceled=?
+      WHERE m.county=? AND m.slot=? AND m.canceled IS NULL AND m.posted<=? AND substr(m.good,1,1)='{'
+      AND NOT EXISTS(SELECT 1 FROM shipments WHERE id='m:'||m.id)
+      AND EXISTS(SELECT 1 FROM castle_events e,json_each(e.haul) h
+        WHERE e.id=? AND e.settled=1 AND h.value>0 AND json_extract(m.good,'$.'||h.key)>0)`)
+      .bind(e.impact,e.destination,e.target,e.impact,e.id)]))[0]
     if(result.meta.changes)conflicts=0
     else if(++conflicts>=5)throw Error('The siege state changed repeatedly. Please refresh.')
   }

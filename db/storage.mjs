@@ -2,7 +2,7 @@ import {taxSources,taxes} from './reigns.mjs'
 import {fights,stolen} from './convoy-sql.mjs'
 import {atlas} from '../shared/map.mjs'
 import {createTravel,convoySize,freightGoods,hourlyRates,cityProvinces,titleBonus,seatRole} from '../shared/routes.mjs'
-import {fieldSupply,populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldBoostStart,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,fortShortages,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
+import {cargoLines,cargoShare,cargoDelivered,fieldSupply,populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldBoostStart,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,fortShortages,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
 
 const workerBonus=.002
 export const productionFactor=(good,civic,bonus=workerBonus)=>civic?1+bonus*civic.workers[good]+.05*civic.research[['Grain','Fish'].includes(good)?'Agriculture':'Industry']:1
@@ -309,12 +309,13 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   // or upkeep. On dispatch they leave storage exactly once.
   for(const [time,g,n,vehicle,canceled,sold] of log.offers){
     if(time>now)continue
-    events.push({time,apply:()=>{stock[g]-=n;reserved[g]+=n}})
+    const items=cargoLines(g,n)
+    events.push({time,apply:()=>{for(const [key,q] of items){stock[key]-=q;reserved[key]+=q}}})
     const release=canceled??sold
     if(release!==null&&release<=now){
-      events.push({time:release,apply:()=>{reserved[g]-=n;if(canceled!==null)stock[g]+=n}})
+      events.push({time:release,apply:()=>{for(const [key,q] of items){reserved[key]-=q;if(canceled!==null)stock[key]+=q}}})
     }else{
-      listed[g]+=n
+      for(const [key,q] of items)listed[key]+=q
       busyFleet[vehicle]+=convoySize(vehicle,n)
     }
   }
@@ -323,7 +324,7 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
     if(homeAt>now)busyFleet[vehicle]+=convoySize(vehicle,n)
     if(price){
       if(arrival<now||arrival===now&&!excludeOrdersAtBoundary)treasury.sales+=price
-    }else events.push({time,pay:()=>{stock[g]-=n}})
+    }else events.push({time,pay:()=>{for(const [key,q] of cargoLines(g,n))stock[key]-=q}})
   }
   for(const [action,time,returned,kind,n,v,vehicles,g,space,arrival,taken,wiped] of log.patrols){
     if(time>now)continue
@@ -337,8 +338,12 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
     if(wiped)for(const [k,count] of patrol)loss(returned,k,count)
     // Commit the maximum possible load until the raiders return. No early
     // disclosure of the result, even through warehouse production limits.
-    events.push({time,apply:()=>{reserved[g]+=space}})
-    if(returned<=now)events.push({time:returned,apply:()=>{reserved[g]-=space;stock[g]+=taken}})
+    const shares=cargoShare(g,space)
+    events.push({time,apply:()=>{for(const [key,q] of shares)reserved[key]+=q}})
+    if(returned<=now)events.push({time:returned,apply:()=>{
+      for(const [key,q] of shares)reserved[key]-=q
+      for(const [key,q] of cargoShare(g,taken))stock[key]+=q
+    }})
   }
   for(const [time,g,amount,arrival,vehicle,homeAt,price,stolen] of log.received){
     if(time>now)continue
@@ -346,8 +351,12 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
       if(homeAt>now)busyFleet[vehicle]+=convoySize(vehicle,amount)
       if(time<now||!excludeOrdersAtBoundary)treasury.spent+=price
     }
-    events.push({time,apply:()=>{reserved[g]+=amount}})
-    if(arrival<=now)events.push({time:arrival,apply:()=>{reserved[g]-=amount;stock[g]+=amount-stolen}})
+    const items=cargoLines(g,amount)
+    events.push({time,apply:()=>{for(const [key,q] of items)reserved[key]+=q}})
+    if(arrival<=now)events.push({time:arrival,apply:()=>{
+      for(const [key,q] of items)reserved[key]-=q
+      for(const [key,q] of cargoDelivered(g,amount,stolen))stock[key]+=q
+    }})
   }
   let paused=false
   for(const [start,end] of log.breaks||[]){

@@ -121,11 +121,11 @@ const councilPanel=(()=>{
   }
   function history(m){
     const records=m.prices.filter(p=>!resource||resource===p.good),total=k=>records.reduce((a,p)=>a+p[k],0)
-    return select('civGood','Market goods',[['','All resources'],...freightGoods.map(g=>[g,g])],resource)+
+    return select('civGood','Market goods',[['','All resources'],...[...freightGoods,'Mixed lots'].map(g=>[g,g])],resource)+
       `<div class="civStat"><b>${fmt(total('sales')-total('purchases'))} Gold net</b>${fmt(total('sales'))} sold · ${fmt(total('purchases'))} spent</div>
       <small>Your settled sales minus purchases, before production costs. Excludes pending deliveries.</small>
       <h3>Market average · all deliveries</h3>`+(records.map(p=>row(p.good,fmt(p.volume)+' units',fmt(p.value/p.volume)+' Gold / unit')).join('')||'<p>No completed trades yet.</p>')+
-      '<h3>Recent trades</h3>'+m.history.filter(h=>!resource||resource===h.good).map(h=>row((h.sale?'Sold · ':h.purchase?'Bought · ':'')+h.amount+' '+h.good,time(h.arrival)+' · '+fmt(h.price/h.amount)+' each'+(h.stolen?' · '+h.stolen+' stolen':''),fmt(h.price)+' Gold')).join('')
+      '<h3>Recent trades</h3>'+m.history.filter(h=>!resource||resource===(h.good.startsWith('{')?'Mixed lots':h.good)).map(h=>row((h.sale?'Sold · ':h.purchase?'Bought · ':'')+cargoText(cargoLines(h.good,h.amount)),time(h.arrival)+' · '+fmt(h.price/h.amount)+(h.good.startsWith('{')?' avg.':' each')+(h.stolen?' · '+h.stolen+' stolen':''),fmt(h.price)+' Gold')).join('')
   }
   function paint(reset=false){
     if(!dialog.open)return

@@ -27,10 +27,10 @@ export async function communityData(db,player,now,cities){
     db.prepare(`SELECT s.good,s.amount,m.price,s.arrival,${stolen} AS stolen,
       s.merchant=? AS sale,s.customer=? AS purchase ${trades} LEFT JOIN ${fights} f ON f.shipment=s.id
       WHERE s.arrival<=? ORDER BY s.arrival DESC,s.rowid DESC LIMIT 100`).bind(player,player,now),
-    db.prepare(`SELECT s.good,sum(s.amount) AS volume,sum(m.price) AS value,
+    db.prepare(`SELECT CASE WHEN substr(s.good,1,1)='{' THEN 'Mixed lots' ELSE s.good END AS good,sum(s.amount) AS volume,sum(m.price) AS value,
       sum(CASE WHEN s.merchant=? THEN m.price ELSE 0 END) AS sales,
       sum(CASE WHEN s.customer=? THEN m.price ELSE 0 END) AS purchases
-      ${trades} WHERE s.arrival<=? GROUP BY s.good`).bind(player,player,now),
+      ${trades} WHERE s.arrival<=? GROUP BY 1`).bind(player,player,now),
     // Keep announcements available even during busy conversations.
     db.prepare(`SELECT * FROM (
       SELECT seq,actor,kind,body,sent FROM realm_feed WHERE kind='chat' ORDER BY seq DESC LIMIT 80

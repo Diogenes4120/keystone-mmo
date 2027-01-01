@@ -44,7 +44,7 @@ const mayorsDesk=(()=>{
           const endpoint=incoming?'From '+m.fromName+' · '+m.origin:'To '+m.toName+' · '+m.destination
           const time=m.arrival>report.now?'In transit · ETA '+localTime(m.arrival):
             incoming?'Arrived '+localTime(m.arrival):'Sent '+localTime(m.departure)+' · Delivered'
-          return '<div class="tradeItem">'+icon(m.good)+'<div><b>'+fmt(m.amount-(incoming?m.stolen:0))+' '+m.good+(m.stolen?' · '+fmt(m.stolen)+' stolen':'')+(m.price?' · '+fmt(m.price)+' Gold':'')+'</b><small>'+html(endpoint)+'</small></div><div>'+convoySize(m.vehicle,m.amount)+' × '+shippingPanel.vehicles[m.vehicle].name+'<small>'+time+'</small></div></div>'
+          return '<div class="tradeItem">'+icon(cargoLines(m.good,m.amount)[0][0])+'<div><b>'+html(cargoText(cargoDelivered(m.good,m.amount,incoming?m.stolen:0)))+(m.stolen?' · '+fmt(m.stolen)+' stolen':'')+(m.price?' · '+fmt(m.price)+' Gold':'')+'</b><small>'+html(endpoint)+'</small></div><div>'+convoySize(m.vehicle,m.amount)+' × '+shippingPanel.vehicles[m.vehicle].name+'<small>'+time+'</small></div></div>'
         }).join(''):empty('No '+title.toLowerCase()+' shipments.'))
     }).join('')
   }
@@ -112,7 +112,7 @@ const mayorsDesk=(()=>{
     const rows=report.movements
     return supplyCards()+heading('Marches & caravans',rows.length+' active')+
       (rows.length?rows.map((m,i)=>{
-        const group=m.good?fmt(m.amount)+' '+m.good:composition(m)+(m.vehicles?' + '+m.vehicles+' × '+m.vehicle:'')+(m.escort?' + '+(m.cover??m.quantity)+' escorts':'')
+        const group=m.good?html(cargoText(cargoLines(m.good,m.amount))):composition(m)+(m.vehicles?' + '+m.vehicles+' × '+m.vehicle:'')+(m.escort?' + '+(m.cover??m.quantity)+' escorts':'')
         const leg=['siege','loot','rally'].includes(m.type)?'Impact '+localTime(m.arrival)+' ET · '+clock(m.arrival-m.start)+' out':['raid','escort'].includes(m.type)?'Convoy duty':m.type==='assemble'?'Awaiting launch':m.arrival===m.start?'Already stationed':clock(m.arrival-m.start)+' one way'
         return '<article class="marchCard" data-trip="'+i+'"><div><b>'+(m.good?convoySize(m.type,m.amount)+' × ':'')+missionNames[m.type]+' · '+html(m.name)+'</b><strong></strong></div>'+
           '<small>'+group+' → '+html(m.destination)+'</small><progress max="1"></progress>'+
@@ -141,7 +141,7 @@ const mayorsDesk=(()=>{
     const rows=report.battles
     return heading('Battle reports',rows.length+' recorded')+(rows.length?rows.map((m,i)=>{
       if(m.action==='raid'||m.action==='escort'){
-        const result=m.amount?fmt(m.amount)+' '+m.good+(m.action==='raid'?' recovered':' lost'):'Raid repelled'
+        const result=m.amount?html(cargoText(cargoShare(m.good,m.amount)))+(m.action==='raid'?' recovered':' lost'):'Raid repelled'
         return '<details class="fieldReport" '+(i?'':'open')+'><summary>'+missionNames[m.action]+' · '+html(m.origin)+' → '+html(m.destination)+'<small>'+localTime(m.returned)+' · '+result+'</small></summary><div class="intelBody">'+composition(m)+' · '+fmt(m.attack)+' attack vs. '+fmt(m.defense)+' escort defense</div></details>'
       }
       const title=(m.outgoing?'Attack on '+html(m.toName):'Defense against '+html(m.fromName))

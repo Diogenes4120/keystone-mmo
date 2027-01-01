@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="world.css?v=24">
 <link rel="stylesheet" href="profile.css?v=26">
 <link rel="stylesheet" href="campaign.css?v=1">
-<link rel="stylesheet" href="forces.css?v=1">
+<link rel="stylesheet" href="forces.css?v=2">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -203,10 +203,8 @@
 <form id="cargo" hidden>
 <label for="destination">Destination city</label>
 <select id="destination"></select>
-<div class="cargoGrid">
-<label>Goods in stock<select id="goods"></select></label>
-<label>Quantity<input type="number" min="1" value="1" step="1" required inputmode="numeric" id="quantity"></label>
-</div>
+<div class="forceHeading"><b>Choose your cargo</b><span>Quantity</span></div>
+<div id="shipGoods"></div>
 <div id="summary"><span id="loadLimit"></span><b id="duration"></b></div>
 <button id="dispatch" type="submit">Send wagon</button>
 </form>
@@ -361,11 +359,11 @@
 <div id="lotFilter"><label>Good<select id="filterGood"><option value="">All goods</option></select></label><span id="lotCount"></span></div>
 <div id="lots"></div>
 <form id="offerForm" hidden>
-<label>Good<select id="offerGood"></select></label>
 <label>Transport<select id="offerVehicle"><option value="wagon">Wagon · 25 units</option><option value="caravel">Caravel · 100 units</option></select></label>
-<label>Quantity<input id="offerQty" type="number" inputmode="numeric" min="1" max="1000000" value="1" required></label>
 <label>Total price in Gold<input id="offerPrice" type="number" inputmode="numeric" min="1" max="1000000" value="1" required></label>
-<p id="offerQuote"></p><button class="goldBtn" id="postOffer">Post offer</button>
+<div class="forceHeading"><b>Choose goods to sell</b><span>Quantity</span></div>
+<div id="offerGoods"></div>
+<p id="offerQuote" role="status"></p><button class="goldBtn" id="postOffer">Post offer</button>
 </form>
 <section id="routeBoard" aria-label="Convoy routes" hidden></section>
 <p class="marketNote" id="marketRule"></p>
@@ -431,23 +429,23 @@
 <div class="civHead"><div><h2 id="civTitle"></h2><small id="civPlace"></small></div><button id="civClose" aria-label="Close panel">×</button></div>
 <div id="civBody"></div><div id="civResult" role="status"></div>
 </dialog>
-<script src="map.js?v=36"></script>
+<script src="map.js?v=37"></script>
 <script src="email.js?v=31"></script>
 <script src="cities.js?v=27"></script>
 <script src="world.js?v=25"></script>
-<script src="transport.js?v=28"></script>
+<script src="forces.js?v=2"></script>
+<script src="transport.js?v=29"></script>
 <script src="barracks.js?v=26"></script>
-<script src="desk.js?v=30"></script>
+<script src="desk.js?v=31"></script>
 <script src="spy.js?v=23"></script>
 <script src="garrison.js?v=34"></script>
-<script src="forces.js?v=1"></script>
 <script src="siege.js?v=30"></script>
 <script src="town-hall.js?v=34"></script>
 <script src="guild.js?v=29"></script>
 <script src="leaderboard.js?v=26"></script>
 <script src="holdings.js?v=29"></script>
-<script src="market.js?v=24"></script>
-<script src="council.js?v=34"></script>
+<script src="market.js?v=25"></script>
+<script src="council.js?v=35"></script>
 <script src="profile.js?v=28"></script>
 <script src="rulers.js?v=1"></script>
 <script src="app.js?v=18"></script>

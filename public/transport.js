@@ -1,8 +1,8 @@
 const shippingPanel = (() => {
   const el=id=>document.getElementById(id)
   const net=createTravel(atlas),coastal=net.isCoastal
-  const dialog=el('shipping'),form=el('cargo'),dest=el('destination'),goods=el('goods')
-  const qty=el('quantity'),send=el('dispatch'),message=el('shipMessage')
+  const dialog=el('shipping'),form=el('cargo'),dest=el('destination'),picker=cargoPicker(el('shipGoods'))
+  const send=el('dispatch'),message=el('shipMessage')
   let county,mode='wagon',data,busy=false,serial=0,delay=0,scale=1,icons=[],nextRefresh=0,retryAfter=0
   const now=()=>Date.now()/1000+delay
   const own=()=>data?.cities.find(c=>c.mine&&c.county===county)
@@ -39,16 +39,15 @@ const shippingPanel = (() => {
     else delete button.dataset.active
   }
   function estimate(){
-    const current=own(), to=target(), vehicle=net.vehicles[mode]
+    const current=own(), to=target()
     const route=to&&net.route(county,to.county,mode,current?.bonus)
-    const free=to?.mine?Math.max(0,to.storehouse.capacity-to.stock[goods.value]-to.reserved[goods.value]):Infinity
-    const limit=Math.min(current?.stock[goods.value]||0,vehicle.capacity,free)
-    qty.max=limit
     const {ready,first}=availability(mode)
-    el('loadLimit').textContent=free===0?'Storehouse full':free<vehicle.capacity?'Space for '+free+' · Max '+limit:'Load up to '+limit+' units'
-    el('duration').textContent=route?time(route.seconds)+' out · '+time(2*route.seconds)+' round trip':''
-    send.textContent=busy?'Sending…':!ready&&first?'Next '+mode+' ready in '+time(first.homeAt-now()):!ready?'Reserved for trade or raids':'Send '+mode
-    send.disabled=busy||!ready||!route||!limit||!qty.validity.valid
+    const {cargo,summary,error}=picker.quote(current,mode,busy,to)
+    el('loadLimit').textContent=summary
+    el('duration').textContent=error||(route?time(route.seconds)+' to delivery · '+time(2*route.seconds)+' round trip':'')
+    send.textContent=busy?'Sending…':!ready&&first?'Next '+mode+' ready in '+time(first.homeAt-now()):!ready?'Reserved for trade or raids':'Send cargo'
+    send.disabled=busy||!ready||!route||!!error
+    return cargo
   }
   function paint(){
     badge()
@@ -76,7 +75,6 @@ const shippingPanel = (() => {
     form.hidden=!allow
     if(allow){
       options(dest,destinations.sort((a,b)=>b.mine-a.mine).map(c=>[key(c),c.name+' · '+c.county+(c.mine?' (yours)':' #'+c.slot)]))
-      options(goods,freightGoods.map(g=>[g,g+' · '+city.stock[g]]))
       estimate()
     }
     const history=el('shipments')
@@ -86,7 +84,7 @@ const shippingPanel = (() => {
       const row=document.createElement('div')
       row.className='trip'
       row.innerHTML='<div><span></span><b></b></div><p></p><progress max="1"></progress>'
-      row.querySelector('span').textContent=convoySize(t.vehicle,t.amount)+' × '+net.vehicles[t.vehicle].name+' · '+(t.amount-t.stolen)+' '+t.good+(t.stolen?' · '+t.stolen+' stolen':'')+(t.price?' · '+t.price+' Gold':'')
+      row.querySelector('span').textContent=convoySize(t.vehicle,t.amount)+' × '+net.vehicles[t.vehicle].name+' · '+cargoText(cargoDelivered(t.good,t.amount,t.stolen))+(t.stolen?' · '+t.stolen+' stolen':'')+(t.price?' · '+t.price+' Gold':'')
       row.querySelector('p').textContent=t.origin===county&&t.outgoing?'To '+t.toName+' · '+t.destination:'From '+t.fromName+' · '+t.origin
       row.querySelector('b').textContent=phase(t)
       row.querySelector('progress').hidden=!active(t)
@@ -130,7 +128,7 @@ const shippingPanel = (() => {
     const token=++serial
     if(order){
       busy=true
-      for(const elem of [dest,goods,qty,el('closeShipping')])elem.disabled=true
+      for(const elem of [dest,el('closeShipping')])elem.disabled=true
       message.textContent=''
       paint()
     }
@@ -165,7 +163,8 @@ const shippingPanel = (() => {
         message.dataset.failed='1'
         if(response.status===401){data=null;townHall.sync(null);spyPanel.sync(null);guildPanel.sync(null);guardPanel.sync(null);holdingsPanel.sync(null)}
       }else if(order){
-        message.textContent=order.amount+' '+order.good+' sent to '+target().name+'.'
+        message.textContent=cargoText(Object.entries(order.cargo))+' sent to '+(data.cities.find(c=>c.county===order.destination&&c.slot===order.recipient)?.name||order.destination)+'.'
+        picker.reset()
       }
     }catch{
       if(token!==serial)return
@@ -181,7 +180,7 @@ const shippingPanel = (() => {
       if(token===serial){
         nextRefresh=Date.now()+(data?.cities.some(c=>c.mine)||el('market').open||el('world').open?5000:30000)
         busy=false
-        for(const elem of [dest,goods,qty,el('closeShipping')])elem.disabled=false
+        for(const elem of [dest,el('closeShipping')])elem.disabled=false
         paint()
         if(!data)el('shipPrompt').textContent=''
       }
@@ -191,7 +190,7 @@ const shippingPanel = (() => {
     mode=coastal(county)?'caravel':'wagon'
     if(data&&!data.cities.some(c=>baseCounty(c.county)!==baseCounty(county)&&coastal(c.county)))mode='wagon'
     message.textContent=''
-    qty.value=1
+    picker.reset()
     dialog.showModal()
     paint()
     refresh()
@@ -202,14 +201,15 @@ const shippingPanel = (() => {
   dialog.oncancel=e=>{if(busy)e.preventDefault()}
   el('buildFirst').onclick=()=>{dialog.close();el('cityButton').click()}
   for(const v of Object.keys(net.vehicles))el(v).onclick=()=>{mode=v;message.textContent='';paint()}
-  dest.onchange=goods.onchange=qty.oninput=estimate
+  form.oninput=()=>{message.textContent='';estimate()}
   form.onsubmit=e=>{
     e.preventDefault()
-    estimate()
+    if(form.hidden)return
+    const cargo=estimate()
     if(send.disabled)return
     const to=target()
     refresh({id:crypto.randomUUID(),origin:county,destination:to.county,recipient:to.slot,
-      good:goods.value,vehicle:mode,amount:qty.valueAsNumber})
+      cargo,vehicle:mode})
   }
   window.addEventListener('pageshow',()=>refresh())
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})

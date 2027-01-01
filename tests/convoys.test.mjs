@@ -183,3 +183,43 @@ test('A mixed convoy raid books one cargo load and returns both troop types',asy
   assert.equal(back.troops.cavalry,2)
   assert.equal(back.troops.infantry,2)
 })
+
+test('Mixed cargo travels in one wagon and splits actual stolen goods between the two ledgers',async()=>{
+  const {call}=setup(),control=setup()
+  for(const api of [call,control.call]){
+    await train(api,'d')
+    await api('c',now)
+    await api('a',now)
+  }
+  const cargo={Fish:10,Iron:15}
+  const shipment={origin:'Centre',destination:'Erie',recipient:1,vehicle:'wagon',cargo}
+  const before=own(await call('c',now))
+  await call('c',now,{...shipment,cargo:{Fish:10,Iron:16}},400)
+  await call('c',now,{...shipment,cargo:{Iron:1,Gold:1}},400)
+  const sent=await call('c',now,shipment),s=own(sent).convoys[0]
+  assert.equal(sent.trips.length,1)
+  for(const [g,n] of Object.entries(cargo))assert.equal(own(sent).stock[g],before.stock[g]-n)
+  assert.equal(own(sent).availableFleet.wagon,0)
+  const raid=own(await call('d',now,patrol(s.id)))
+  assert.equal(raid.reserved.Iron+raid.reserved.Fish,12)
+  const home=s.homeAt+999
+  const received=own(await call('a',home)),raider=own(await call('d',home))
+  const a=own(await control.call('a',home)),d=own(await control.call('d',home))
+  for(const [g,n] of Object.entries(cargo)){
+    assert.equal(raider.stock[g]-d.stock[g],raid.reserved[g])
+    assert.equal(received.stock[g]-a.stock[g],n-raid.reserved[g])
+  }
+  await call('c',home,'rank')
+})
+test('Looting one part cancels the entire unsold mixed lot and releases the rest',async()=>{
+  const {call}=setup()
+  await train(call,'d','cavalry',18)
+  const lot={market:'post',vehicle:'caravel',cargo:{Fish:25,Clay:15},price:9,id:crypto.randomUUID()}
+  await call('a',now,lot)
+  const start=await call('d',now,{castle:'siege',kind:'cavalry',quantity:18,destination:'Erie',target:1,good:'Fish'})
+  const end=await call('a',start.battle.arrives)
+  assert.equal(end.offers.length,0)
+  assert.equal(own(end).listed.Clay,0)
+  assert.equal(own(end).availableFleet.caravel,1)
+  await call('b',start.battle.arrives,{market:'accept',id:lot.id},409)
+})

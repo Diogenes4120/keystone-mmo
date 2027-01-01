@@ -1,4 +1,5 @@
-import {freightGoods,convoySize,marketRoute} from '../shared/routes.mjs'
+import {cargoLines} from '../shared/buildings.mjs'
+import {packCargo,convoySize,marketRoute} from '../shared/routes.mjs'
 import {balancesFor,versionGuard,roomFor} from './storage.mjs'
 
 const available=`m.canceled IS NULL AND NOT EXISTS(SELECT 1 FROM shipments s WHERE s.id='m:'||m.id)`
@@ -9,17 +10,19 @@ export const offersSql=`SELECT m.id,m.county,m.slot,c.name,m.good,m.amount,m.pri
   WHERE ${available} ORDER BY m.posted DESC,m.rowid DESC`
 const conflict='Offer or capacity changed. Check the latest listings.'
 export async function marketAction(db,player,body,now,travel,counties){
-  const {market,id,county,good,amount,price,vehicle}=body
+  const {market,id,county,price,vehicle}=body
   if(!counties.has(county)||typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id))return {error:'Invalid market order.'}
   if(market==='cancel'){
     return {conflict,statement:db.prepare(`UPDATE market_offers AS m SET canceled=?
       WHERE m.id=? AND m.seller=? AND m.county=? AND ${available}`).bind(now,id,player,county)}
   }
   if(market==='post'){
-    if(!freightGoods.includes(good)||!['wagon','caravel'].includes(vehicle)||![amount,price].every(n=>Number.isSafeInteger(n)&&n>0&&n<=1000000))
+    const load=packCargo(body)
+    if(!load||!['wagon','caravel'].includes(vehicle)||!Number.isSafeInteger(price)||price<1||price>1000000)
       return {error:'Choose goods, transport and a positive whole quantity and total price.'}
+    const {good,amount,items}=load
     const [src]=await balancesFor(db,player,county,now)
-    if(!src||src.stock[good]<amount)return {error:'Not enough goods to reserve this lot.'}
+    if(!src||items.some(i=>src.stock[i.name]<i.amount))return {error:'Not enough goods to reserve this lot.'}
     if(src.availableFleet[vehicle]<convoySize(vehicle,amount))return {error:'Not enough free transport for the entire lot.'}
     return {conflict,statement:db.prepare(`INSERT INTO market_offers (id,county,slot,seller,good,amount,price,vehicle,posted)
       SELECT ?,src.county,src.slot,src.player,?,?,?,?,? FROM cities src
@@ -33,10 +36,11 @@ export async function marketAction(db,player,body,now,travel,counties){
   if(!buyer||!seller)return {error:conflict}
   const duration=marketRoute(travel,lot.county,county,lot.vehicle,seller.bonus,buyer.bonus)
   if(!duration)return {error:'Caravel trades require two different coastal counties.'}
+  const items=cargoLines(lot.good,lot.amount)
   const needed=convoySize(lot.vehicle,lot.amount)
-  if(buyer.availableFleet[lot.vehicle]<needed||seller.availableFleet[lot.vehicle]<0||seller.listed[lot.good]<lot.amount)
+  if(buyer.availableFleet[lot.vehicle]<needed||seller.availableFleet[lot.vehicle]<0||items.some(([g,n])=>seller.listed[g]<n))
     return {error:'Both sides need enough transport for the entire lot.'}
-  if(!roomFor(buyer,lot.good,lot.amount))return {error:'Make room in your Storehouse.'}
+  if(items.some(([g,n])=>!roomFor(buyer,g,n)))return {error:'Make room in your Storehouse.'}
   if(buyer.treasury.balance<lot.price)return {error:'Not enough Gold.'}
   // A unique shipment is the acceptance record. Both ledger revisions and
   // the open offer are checked again in this single atomic write.

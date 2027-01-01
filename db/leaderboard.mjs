@@ -1,15 +1,15 @@
 import {fights,stolen} from './convoy-sql.mjs'
-import {buildingRate} from '../shared/buildings.mjs'
+import {buildingRate,cargoDelivered} from '../shared/buildings.mjs'
 import {productionFactor} from './storage.mjs'
 import {freightGoods,hourlyRates} from '../shared/routes.mjs'
 
 // The leaderboard measures the sender's estimated regional trade margin
 // in value points. Regional pricing stays fixed even as county yields vary.
-const trade=`SELECT COALESCE(s.merchant,src.player) AS player,s.origin,s.destination,s.good,sum(s.amount-(${stolen})) AS units
+const trade=`SELECT COALESCE(s.merchant,src.player) AS player,s.origin,s.destination,s.good,s.amount,${stolen} AS lost,count(*) AS trips
  FROM shipments s JOIN cities src ON src.county=s.origin AND src.slot=s.sender
  JOIN cities dst ON dst.county=s.destination AND dst.slot=s.recipient
  LEFT JOIN ${fights} f ON f.shipment=s.id WHERE s.arrival<=? AND COALESCE(s.merchant,src.player)<>COALESCE(s.customer,dst.player)
- GROUP BY COALESCE(s.merchant,src.player),s.origin,s.destination,s.good`
+ GROUP BY COALESCE(s.merchant,src.player),s.origin,s.destination,s.good,s.amount,lost`
 
 // One result per battle per player, even for multiple units or cities in a rally.
 // Inconclusive wall damage, an empty haul and repairs are not victories.
@@ -78,8 +78,10 @@ export async function leaderboard(db,player,now,counties){
     entry.army+=city.army
   }
   for(const row of deliveries.results){
-    const price=county=>row.good===freightGoods[counties.get(county).region]?2:3
-    owners.get(row.player).trade+=row.units*(price(row.destination)-price(row.origin))
+    for(const [g,n] of cargoDelivered(row.good,row.amount,row.lost)){
+      const price=county=>g===freightGoods[counties.get(county).region]?2:3
+      owners.get(row.player).trade+=row.trips*n*(price(row.destination)-price(row.origin))
+    }
   }
   for(const row of victories.results)if(owners.has(row.victor))owners.get(row.victor).battles=row.battles
   const entries=[...owners.values()]

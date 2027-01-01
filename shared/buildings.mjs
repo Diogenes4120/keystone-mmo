@@ -228,10 +228,39 @@ export function convoyMarch(net,city,s,k){
   if(s.role==='escort'&&(city.county===s.origin||city.county===s.destination))return 0
   return spyPlan(net,city.county,s.destination,k,city.bonus)?.seconds??null
 }
+export function cargoLines(good,amount){
+  return good.startsWith('{')?Object.entries(JSON.parse(good)):[[good,amount]]
+}
+// Divide stolen goods proportionally. Round cumulative totals so both sides
+// agree on every last unit, even with eight different goods in a small load.
+export function cargoShare(good,take){
+  if(!good.startsWith('{'))return [[good,take]]
+  const all=cargoLines(good),total=all.reduce((s,[,n])=>s+n,0)
+  let running=0,assigned=0
+  return all.map(([g,n])=>{
+    running+=n
+    const next=Math.round(running*take/total),share=next-assigned
+    assigned=next
+    return [g,share]
+  })
+}
+export function cargoDelivered(good,amount,stolen=0){
+  const lost=new Map(cargoShare(good,stolen))
+  return cargoLines(good,amount).map(([g,n])=>[g,n-lost.get(g)])
+}
 export function raidCapacity(city,s,net){
-  const v=s.vehicle,g=s.good
-  return Math.max(0,Math.min(s.relief&&s.amount===1?1:Math.floor(s.amount/2),city.availableFleet[v]*net.vehicles[v].capacity,
-    city.storehouse.capacity-city.stock[g]-city.reserved[g]))
+  const v=s.vehicle,room=g=>city.storehouse.capacity-city.stock[g]-city.reserved[g]
+  let take=Math.min(s.relief&&s.amount===1?1:Math.floor(s.amount/2),city.availableFleet[v]*net.vehicles[v].capacity)
+  for(const [g,n] of cargoShare(s.good,take)){
+    if(n>room(g)){
+      const original=cargoLines(s.good,s.amount).find(([name])=>name===g)[1]
+      take=Math.min(take,Math.floor(room(g)*s.amount/original))
+    }
+  }
+  // A smaller load can move the rounding remainder to another bin.
+  if(take>0&&cargoShare(s.good,take).some(([g,n])=>n>room(g)))
+    for(const [g,n] of cargoLines(s.good,s.amount))take=Math.min(take,Math.floor(room(g)*s.amount/n))
+  return Math.max(0,take)
 }
 
 export const watchName='Watchtower'
