@@ -16,21 +16,37 @@ const townHall=(()=>{
   const isFull=(city,g)=>city&&city.stock[g]+city.reserved[g]>=city.storehouse.capacity
   const signed=n=>(n>0?'+':'')+fmt(n)
   const breakdown=el('productionDetail')
-  function showRates(city){
-    el('productionCity').textContent=city.name+' · '+city.county
+  let scope='both'
+  function showRates(city,count){
+    const combined=count&&scope==='both'
+    const current=count&&scope==='seat'?count:city
+    el('rateScope').hidden=!count
+    for(const button of el('rateScope').children)button.setAttribute('aria-pressed',String(button.dataset.scope===scope))
+    el('productionCity').textContent=combined?city.name+' + Count seat · '+city.county:current.name+' · '+current.county
+    el('rateFirst').textContent=combined?'City net':'Gross'
+    el('rateSecond').textContent=combined?'Count net':'Upkeep'
+    const netCell=b=>'<td class="'+(b.rate<0?'deficit':'')+'">'+signed(b.rate)+(b.full?' <small>Full</small>':'')+'</td>'
     el('netRows').innerHTML=freightGoods.map(g=>{
-      const {gross,upkeep,rate,full}=hourlyBalance(city,g)
-      return '<tr><th scope="row">'+item(g)+g+'</th><td>'+fmt(gross)+'</td><td>'+(upkeep?'−'+fmt(upkeep):'—')+'</td>'+
-        '<td class="'+(rate<0?'deficit':'')+'">'+signed(rate)+(full?' <small>Full</small>':'')+'</td></tr>'
+      const b=countyBalance(current,combined?count:null,g)
+      const details=combined?netCell(b.home)+netCell(b.seat):
+        '<td>'+fmt(b.gross)+'</td><td>'+(b.upkeep?'−'+fmt(b.upkeep):'—')+'</td>'
+      return '<tr><th scope="row">'+item(g)+g+'</th>'+details+netCell(b)+'</tr>'
     }).join('')
   }
+  for(const button of el('rateScope').children)button.onclick=()=>{
+    scope=button.dataset.scope
+    resourceRates()
+  }
   el('netInfo').onclick=()=>{
-    const city=owner()
-    if(city){showRates(city);breakdown.showModal()}
+    scope='both'
+    if(owner()){breakdown.showModal();resourceRates()}
   }
   function resourceRates(){
     if(!province)return
-    const city=owner(),base=hourlyRates(province)
+    const county=baseCounty(province.name),pair=localPair(rows,county)
+    const city=pair?.city||rows?.find(c=>c.mine&&c.county===county),count=pair?.count
+    const base=hourlyRates(province)
+    el('resourceScope').textContent=count?'City + Count seat':'Resources'
     const badge=el('mapGold')
     badge.hidden=!city
     badge.textContent=city?fmt(city.treasury.balance)+' Gold':''
@@ -38,15 +54,15 @@ const townHall=(()=>{
     el('openHall').title=city?'City Center · Town Hall Lv. '+city.treasury.level+' · +'+fmt(city.treasury.rate)+' Gold/h':'View buildings'
     el('rateTitle').hidden=!!city
     el('netInfo').hidden=!city
-    if(breakdown.open)city?showRates(city):breakdown.close()
-    const balances=freightGoods.map((g,i)=>city?hourlyBalance(city,g):{rate:base[i]})
+    if(breakdown.open)city?showRates(city,count):breakdown.close()
+    const balances=freightGoods.map((g,i)=>city?countyBalance(city,count,g):{rate:base[i]})
     const max=Math.max(1,...balances.map(b=>Math.abs(b.rate)))
     Array.from(el('rates').children).forEach((row,i)=>{
       const {rate,gross,upkeep,full}=balances[i],good=freightGoods[i]
       const output=row.querySelector('strong')
       output.textContent=full?'0 · Full':city?signed(rate):fmt(rate)
       row.classList.toggle('deficit',rate<0)
-      row.title=city?fmt(city.stock[good])+' '+good+' in storage · '+fmt(gross)+' produced − '+fmt(upkeep)+' upkeep per hour'+(full?' · Storage full':''):''
+      row.title=count?'City '+signed(balances[i].home.rate)+'/h · Count seat '+signed(balances[i].seat.rate)+'/h':city?fmt(city.stock[good])+' '+good+' in storage · '+fmt(gross)+' produced − '+fmt(upkeep)+' upkeep per hour'+(full?' · Storage full':''):''
       row.querySelector('.bar div').style.width=Math.abs(rate)/max*100+'%'
     })
   }

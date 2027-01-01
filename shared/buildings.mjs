@@ -363,3 +363,12 @@ export function hourlyBalance(city,good,gross=city.rates[good]){
   const full=net>0&&city.stock[good]+city.reserved[good]>=city.storehouse.capacity
   return {gross,upkeep,net,full,rate:full?0:net}
 }
+
+// Each holding pays its own upkeep and has its own storage limit. Combine
+// only the actual changes in stock, before rounding for display.
+export function countyBalance(city,count,good){
+  const home=hourlyBalance(city,good)
+  if(!count)return home
+  const seat=hourlyBalance(count,good)
+  return {home,seat,rate:home.rate+seat.rate,full:home.full&&seat.full}
+}

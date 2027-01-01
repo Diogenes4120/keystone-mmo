@@ -28,7 +28,7 @@ const dispatch=`INSERT INTO shipments
  SELECT ?,src.county,src.slot,dst.county,dst.slot,?,?,?,?,?,?,src.player,dst.player
  FROM cities src JOIN cities dst ON dst.county=? AND dst.slot=? AND dst.player<>''
  WHERE src.county=? AND src.player=? AND src.founded IS NOT NULL
- AND ${versionGuard('src')} AND ${versionGuard('dst')}
+ AND (?=0 OR dst.player=src.player) AND ${versionGuard('src')} AND ${versionGuard('dst')}
  ON CONFLICT(id) DO NOTHING`
 
 const trips=`SELECT CASE WHEN s.arrival<=? THEN ${stolen} ELSE 0 END AS stolen,(SELECT price FROM market_offers m WHERE m.id=substr(s.id,3) AND s.id='m:'||m.id) AS price,s.origin, s.destination, s.sender,s.recipient, s.vehicle,s.good,s.amount,s.departure,s.arrival,COALESCE(s.home_at,s.arrival) AS homeAt,
@@ -136,7 +136,7 @@ export async function transportApi(request,db,player,now=Math.floor(Date.now()/1
       const {items,good,amount}=load
       storageFull=source&&recipientState&&items.some(i=>!roomFor(recipientState,i.name,i.amount))
       actions.push(db.prepare(dispatch).bind(id,vehicle,good,amount,now,now+route.seconds,now+2*route.seconds,
-        destination,recipient,origin,player,
+        destination,recipient,origin,player,Number(body.ownTransfer===true),
         source?.availableFleet[vehicle]>=convoySize(vehicle,amount)?spendingVersion(source,items):-1,storageFull?-1:recipientState?.version??-1))
     }
   }

@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="world.css?v=24">
 <link rel="stylesheet" href="profile.css?v=26">
 <link rel="stylesheet" href="campaign.css?v=1">
-<link rel="stylesheet" href="forces.css?v=2">
+<link rel="stylesheet" href="forces.css?v=3">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -72,7 +72,7 @@
 <button id="transport" aria-haspopup="dialog"><img id="transportIcon" src="wagon.webp" alt=""><span><b>Transport</b><span id="speedBonus"></span></span></button>
 </div>
 <div class="rule"><i></i></div>
-<div class="sub"><h2>Resources</h2><span id="rateTitle">Per hour</span><button id="netInfo" aria-haspopup="dialog" hidden>Net per hour ⓘ</button></div>
+<div class="sub"><h2 id="resourceScope">Resources</h2><span id="rateTitle">Per hour</span><button id="netInfo" aria-haspopup="dialog" hidden>Net per hour ⓘ</button></div>
 <div id="rates"></div>
 </div>
 </section>
@@ -192,6 +192,10 @@
 </dialog>
 <dialog id="shipping" aria-labelledby="shippingTitle">
 <div class="cityHead"><h2 id="shippingTitle">Transport goods</h2><button id="closeShipping" aria-label="Close transport">×</button></div>
+<div id="localTransfer" role="group" aria-label="Local wagon transfers" hidden>
+<button type="button" id="toCount">City → Count seat</button>
+<button type="button" id="toCity">Count seat → City</button>
+</div>
 <p id="portTitle"></p>
 <div id="vehicles">
 <button id="wagon" type="button"><img src="wagon.webp" alt=""><span>Wagon<small>25 units</small></span></button>
@@ -327,7 +331,12 @@
 <form method="dialog"><button aria-label="Close production">×</button></form>
 <h2 id="netHeading">Hourly production</h2>
 <p id="productionCity"></p>
-<table><thead><tr><th>Resource</th><th>Gross</th><th>Upkeep</th><th>Net</th></tr></thead>
+<div id="rateScope" role="group" aria-label="Show production for" hidden>
+<button type="button" data-scope="both">Both</button>
+<button type="button" data-scope="home">City</button>
+<button type="button" data-scope="seat">Count seat</button>
+</div>
+<table><thead><tr><th>Resource</th><th id="rateFirst">Gross</th><th id="rateSecond">Upkeep</th><th>Net</th></tr></thead>
 <tbody id="netRows"></tbody></table>
 <p>Upkeep covers troops at home and away. Full bins stop gaining stock. Negative rates show how much you need per hour from reserves.</p>
 </dialog>
@@ -429,18 +438,18 @@
 <div class="civHead"><div><h2 id="civTitle"></h2><small id="civPlace"></small></div><button id="civClose" aria-label="Close panel">×</button></div>
 <div id="civBody"></div><div id="civResult" role="status"></div>
 </dialog>
-<script src="map.js?v=37"></script>
+<script src="map.js?v=38"></script>
 <script src="email.js?v=31"></script>
 <script src="cities.js?v=27"></script>
 <script src="world.js?v=25"></script>
 <script src="forces.js?v=2"></script>
-<script src="transport.js?v=29"></script>
+<script src="transport.js?v=30"></script>
 <script src="barracks.js?v=26"></script>
 <script src="desk.js?v=31"></script>
 <script src="spy.js?v=23"></script>
 <script src="garrison.js?v=34"></script>
 <script src="siege.js?v=30"></script>
-<script src="town-hall.js?v=34"></script>
+<script src="town-hall.js?v=35"></script>
 <script src="guild.js?v=29"></script>
 <script src="leaderboard.js?v=26"></script>
 <script src="holdings.js?v=29"></script>

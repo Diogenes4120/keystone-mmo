@@ -7,6 +7,8 @@ const shippingPanel = (() => {
   const now=()=>Date.now()/1000+delay
   const own=()=>data?.cities.find(c=>c.mine&&c.county===county)
   const key=c=>c.county+'|'+c.slot
+  const pair=()=>localPair(data?.cities,county)
+  let localDestination=''
   const target=()=>data?.cities.find(c=>key(c)===dest.value)
   const active=t=>t.homeAt>now()
   const phase=t=>!active(t)?'Delivered':now()<t.arrival?time(t.arrival-now())+' to delivery':time(t.homeAt-now())+' to home'
@@ -38,23 +40,57 @@ const shippingPanel = (() => {
     if(count)button.dataset.active=count
     else delete button.dataset.active
   }
+  function localTarget(holdings){
+    return holdings?key(county===holdings.city.county?holdings.count:holdings.city):''
+  }
+  function chooseLocal(from,to){
+    if(localDestination===key(to)&&county===from.county)return
+    county=from.county
+    mode='wagon'
+    localDestination=key(to)
+    picker.reset()
+    message.textContent=''
+    paint()
+  }
+  el('toCount').onclick=()=>{const p=pair();if(p&&!busy)chooseLocal(p.city,p.count)}
+  el('toCity').onclick=()=>{const p=pair();if(p&&!busy)chooseLocal(p.count,p.city)}
+  function showDirection(){
+    el('toCount').setAttribute('aria-pressed',String(!!localDestination&&!seatRole(county)))
+    el('toCity').setAttribute('aria-pressed',String(!!localDestination&&seatRole(county)==='Count'))
+  }
   function estimate(){
     const current=own(), to=target()
+    const local=!!localDestination&&to?.mine
     const route=to&&net.route(county,to.county,mode,current?.bonus)
     const {ready,first}=availability(mode)
     const {cargo,summary,error}=picker.quote(current,mode,busy,to)
+    if(local&&route)el('terrain').textContent='Local wagon · '+time(route.seconds)+' to delivery · '+time(2*route.seconds)+' round trip'
     el('loadLimit').textContent=summary
-    el('duration').textContent=error||(route?time(route.seconds)+' to delivery · '+time(2*route.seconds)+' round trip':'')
-    send.textContent=busy?'Sending…':!ready&&first?'Next '+mode+' ready in '+time(first.homeAt-now()):!ready?'Reserved for trade or raids':'Send cargo'
+    el('duration').textContent=error||(local?'To '+(to.role?'your Count seat':to.name):route?time(route.seconds)+' to delivery · '+time(2*route.seconds)+' round trip':'')
+    send.textContent=busy?'Sending…':!ready&&first?'Next '+mode+' ready in '+time(first.homeAt-now()):!ready?'Reserved for trade or raids':local?'Transfer by wagon':'Send cargo'
     send.disabled=busy||!ready||!route||!!error
     return cargo
   }
   function paint(){
     badge()
     if(!dialog.open)return
-    const city=own(),sea=coastal(county)
+    const city=own(),sea=coastal(county),holdings=pair()
+    el('localTransfer').hidden=!holdings
+    el('toCount').disabled=el('toCity').disabled=busy
+    if(localDestination&&!holdings){
+      picker.reset()
+      dest.value=''
+      el('shipPrompt').hidden=false
+      el('shipPrompt').textContent='Your holdings changed. Reopen Transport to choose a destination.'
+      el('portTitle').textContent=''
+      el('terrain').textContent=''
+      el('shipments').replaceChildren()
+      el('wagon').disabled=el('caravel').disabled=true
+      form.hidden=true
+      return
+    }
     const heading=city?city.name+' · ':''
-    el('portTitle').textContent=heading+county+(seatRole(county)?'':' County')
+    el('portTitle').textContent=holdings?'From '+heading+baseCounty(county)+' County':heading+county+(seatRole(county)?'':' County')
     for(const v of Object.keys(net.vehicles)){
       el(v).setAttribute('aria-pressed',String(v===mode))
       el(v).disabled=busy||(v==='caravel'&&!sea)
@@ -64,6 +100,7 @@ const shippingPanel = (() => {
     }
     el('terrain').textContent=!sea?'Landlocked · Wagons travel 10% faster.':mode==='caravel'?'Coastal · Caravels sail 10% faster to other coastal counties.':'Coastal · Wagons travel at normal speed. Caravels get +10%.'
     if(city?.bonus&&mode==='wagon')el('terrain').textContent+=' Title · +'+(city.bonus*100)+'% land speed.'
+    showDirection()
     const destinations=(data?.cities||[]).filter(c=>c.county!==county&&(mode==='wagon'||baseCounty(c.county)!==baseCounty(county)&&coastal(c.county)))
     const home=data?.cities.find(c=>c.mine&&!c.role)
     const allow=!!city&&destinations.length>0
@@ -75,6 +112,7 @@ const shippingPanel = (() => {
     form.hidden=!allow
     if(allow){
       options(dest,destinations.sort((a,b)=>b.mine-a.mine).map(c=>[key(c),c.name+' · '+c.county+(c.mine?' (yours)':' #'+c.slot)]))
+      if(localDestination)dest.value=localDestination
       estimate()
     }
     const history=el('shipments')
@@ -187,7 +225,10 @@ const shippingPanel = (() => {
     }
   }
   el('transport').onclick=()=>{
-    mode=coastal(county)?'caravel':'wagon'
+    const holdings=pair()
+    localDestination=localTarget(holdings)
+    dest.value=''
+    mode=!holdings&&coastal(county)?'caravel':'wagon'
     if(data&&!data.cities.some(c=>baseCounty(c.county)!==baseCounty(county)&&coastal(c.county)))mode='wagon'
     message.textContent=''
     picker.reset()
@@ -200,7 +241,19 @@ const shippingPanel = (() => {
   el('closeShipping').onclick=()=>dialog.close()
   dialog.oncancel=e=>{if(busy)e.preventDefault()}
   el('buildFirst').onclick=()=>{dialog.close();el('cityButton').click()}
-  for(const v of Object.keys(net.vehicles))el(v).onclick=()=>{mode=v;message.textContent='';paint()}
+  for(const v of Object.keys(net.vehicles))el(v).onclick=()=>{
+    if(mode!==v){
+      mode=v
+      localDestination=v==='wagon'?localTarget(pair()):''
+      picker.reset()
+    }
+    message.textContent=''
+    paint()
+  }
+  dest.onchange=()=>{
+    localDestination=pair()&&target()?.mine?dest.value:''
+    paint()
+  }
   form.oninput=()=>{message.textContent='';estimate()}
   form.onsubmit=e=>{
     e.preventDefault()
@@ -209,7 +262,7 @@ const shippingPanel = (() => {
     if(send.disabled)return
     const to=target()
     refresh({id:crypto.randomUUID(),origin:county,destination:to.county,recipient:to.slot,
-      cargo,vehicle:mode})
+      cargo,vehicle:mode,ownTransfer:!!to.mine})
   }
   window.addEventListener('pageshow',()=>refresh())
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})

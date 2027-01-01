@@ -172,3 +172,12 @@ export function packCargo(body){
   const packed=items.length===1?items[0].name:JSON.stringify(Object.fromEntries(items.map(i=>[i.name,i.amount])))
   return {good:packed,amount:total,items}
 }
+
+// Only the main city and its owner's local Count seat share a county summary.
+export function localPair(cities,key){
+  const county=baseCounty(key)
+  if(!cities||!county||seatRole(key)==='King')return null
+  const city=cities.find(c=>c.mine&&c.county===county)
+  const count=cities.find(c=>c.mine&&c.county===estateKey(county,'Count'))
+  return city&&count?{city,count}:null
+}

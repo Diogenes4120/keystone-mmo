@@ -62,3 +62,10 @@
  #shipping{width:min(650px,94vw)}
  #shipGoods{grid-template-columns:1fr 1fr}
 }
+#localTransfer:not([hidden]),#rateScope:not([hidden]){display:flex;gap:6px;margin:10px 0}
+#localTransfer button,#rateScope button{flex:1;width:auto;height:auto;min-height:42px;padding:6px 3px;border-radius:7px;border:1px solid #59737c;color:var(--text);font:700 .84rem Manrope,sans-serif;background:#10232d}
+#rateScope button:last-child{flex:1.3}
+:is(#localTransfer,#rateScope) button[aria-pressed=true]{background:#edd196;border-color:var(--gold);color:#18232c}
+#productionDetail #netRows .deficit{color:#ffab8a}
+#shipping #portTitle{overflow-wrap:anywhere}
+@media(max-width:380px){#productionDetail{padding:12px}#productionDetail .item{width:18px;margin-right:3px}#localTransfer button{font-size:.78rem}}

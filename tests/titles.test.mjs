@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {database} from './sqlite.mjs'
 import {transportApi} from '../db/transport.mjs'
-import {createTravel} from '../shared/routes.mjs'
+import {createTravel,localPair} from '../shared/routes.mjs'
 import {atlas} from '../shared/map.mjs'
 import {fight} from '../db/battles.mjs'
-import {spyPlan,neutralFort,siegePower,garrisonDefense} from '../shared/buildings.mjs'
+import {countyBalance,spyPlan,neutralFort,siegePower,garrisonDefense} from '../shared/buildings.mjs'
 
 const start=2700000,count='Centre · Count',king='Elk · King'
 const own=(data,key='Centre')=>data.cities.find(c=>c.mine&&c.county===key)
@@ -332,4 +332,61 @@ test('Rangers get hometown defense only in their own garrison, before walls and 
   assert.equal(guard(10,5,true),200)
   assert.equal(guard(10,5,true,['Fish']),160)
   assert.equal(guard(1,0.5),10)
+})
+
+test('County production combines only my local Count seat, after independent upkeep and storage limits',()=>{
+  const holding=(county,rate,upkeep,stock,mine=1)=>({county,mine,rates:{Fish:rate},upkeep:{Fish:upkeep},stock:{Fish:stock},reserved:{Fish:0},storehouse:{capacity:250}})
+  const city=holding('Tioga',14,16,80),seat=holding('Tioga · Count',12.3,2,30)
+  const other=holding('Tioga',999,0,10,0)
+  const cities=[other,seat,city]
+  assert.deepEqual(localPair(cities,'Tioga'),{city,count:seat})
+  assert.deepEqual(localPair(cities,seat.county),{city,count:seat})
+  assert.equal(localPair(cities,'Erie'),null)
+  assert.equal(localPair([city,{...seat,mine:0}],'Tioga'),null)
+  assert.equal(localPair([city,{...seat,county:'Tioga · King'}],'Tioga'),null)
+  const rate=()=>countyBalance(city,seat,'Fish')
+  assert.equal(rate().rate,8.3)
+  seat.reserved.Fish=220
+  assert.equal(rate().rate,-2)
+  assert.equal(rate().full,false)
+  city.upkeep.Fish=0
+  assert.equal(rate().rate,14)
+  city.stock.Fish=250
+  assert.equal(rate().full,true)
+  assert.equal(rate().rate,0)
+  assert.equal(countyBalance(seat,null,'Fish').rate,0)
+})
+
+test('Local mixed loads travel both ways with the correct owner, slot, storage and wagon',async()=>{
+  const db=database(),api=setup(db)
+  const t=(await api('b',start,challenge)).battle.returned
+  const initial=await api('b',t)
+  const cargo={Iron:6,Lumber:4}
+  const send={origin:'Centre',destination:count,vehicle:'wagon',recipient:1,ownTransfer:true,cargo}
+  const back={...send,origin:count,destination:'Centre',recipient:2}
+  await api('b',t,{...back,recipient:1},409)
+  await api('b',t,{...send,vehicle:'caravel'},400)
+  const sent=await api('b',t,send)
+  const trip=sent.trips[0]
+  assert.equal(trip.sender,2)
+  assert.equal(trip.recipient,1)
+  assert.equal(own(sent).availableFleet.wagon,0)
+  assert.equal(own(sent,count).availableFleet.wagon,1)
+  for(const [g,n] of Object.entries(cargo)){
+    assert.equal(own(sent).stock[g],own(initial).stock[g]-n)
+    assert.equal(own(sent,count).reserved[g],n)
+  }
+  const arrived=await api('b',trip.arrival)
+  for(const [g,n] of Object.entries(cargo))assert.equal(own(arrived,count).stock[g],10+n)
+  const reverse=await api('b',trip.arrival,back)
+  assert.equal(own(reverse,count).availableFleet.wagon,0)
+  assert.equal(own(reverse).reserved.Iron,6)
+  const done=await api('b',reverse.trips.find(t=>t.origin===count).homeAt)
+  for(const g of Object.keys(cargo)){
+    assert.equal(own(done).stock[g],own(initial).stock[g])
+    assert.equal(own(done,count).stock[g],10)
+    assert.equal(own(done).reserved[g],0)
+  }
+  assert.equal(own(done,count).availableFleet.wagon,1)
+  assert.equal(own(done).availableFleet.wagon,1)
 })
