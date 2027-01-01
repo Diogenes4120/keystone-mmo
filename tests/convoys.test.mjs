@@ -161,3 +161,25 @@ test('A wagon committed on the market cannot raid. Escort ties repel and spare b
   assert.equal((await call('d',route.homeAt,'desk')).battles[0].amount,0)
   assert.equal(own(await call('a',route.homeAt)).troops.cavalry,2)
 })
+
+test('A mixed convoy raid books one cargo load and returns both troop types',async()=>{
+  const {call}=setup()
+  await train(call,'d')
+  await call('d',now-500,{military:'infantry',quantity:2})
+  const s=own(await call('c',now,send)).convoys[0]
+  const units={infantry:1,cavalry:1},order={convoy:'raid',shipment:s.id,units}
+  for(const bad of [{cannons:1},{infantry:3,cavalry:1},{cavalry:0},{}])await call('d',now,{...order,units:bad},409)
+  const away=own(await call('d',now,order))
+  assert.equal(away.troops.infantry,1)
+  assert.equal(away.troops.cavalry,1)
+  assert.equal(away.reserved.Fish,12)
+  assert.equal(away.availableFleet.wagon,0)
+  const [march]=(await call('d',now,'desk')).movements
+  assert.deepEqual(march.units,units)
+  const [battle]=(await call('d',march.homeAt,'desk')).battles
+  assert.deepEqual(battle.units,units)
+  assert.equal(battle.amount,12)
+  const back=own(await call('d',march.homeAt))
+  assert.equal(back.troops.cavalry,2)
+  assert.equal(back.troops.infantry,2)
+})

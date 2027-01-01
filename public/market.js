@@ -102,51 +102,39 @@ const marketPanel=(()=>{
     meta.append(node('i','','item '+s.good.toLowerCase()),node('b',fmt(s.amount)+' '+s.good),node('span',
       (s.guard===null?'Escort unknown':s.guard+' defense')+(s.engaged?' · Under attack':s.posted?' · '+s.posted+' sent':raid?'':s.own?' · Yours':' · Guild')))
     const hint=node('p','','routeHint')
-    const controls=node('div','','routeControls')
-    const unit=old?.querySelector('select')||node('select',''),qty=old?.querySelector('input')||node('input','')
-    const go=old?.querySelector('button')||node('button',raid?'Raid':'Escort','goldBtn')
-    unit.setAttribute('aria-label','Unit for '+s.destination)
-    qty.setAttribute('aria-label','Quantity for '+s.destination)
-    qty.type='number'
-    qty.inputMode='numeric'
-    qty.min=1
-    if(!old)qty.value=1
-    const kinds=Object.keys(combatTypes).filter(k=>convoyUnit(k,s.vehicle)&&c.troops[k]>0)
-    kinds.sort((a,b)=>raid?combatTypes[b].speed-combatTypes[a].speed:convoyPower(b,s.role)-convoyPower(a,s.role))
-    if(!kinds.length){
-      hint.textContent=sea?'Build a warship at a coastal Dockyard or withdraw one from the fort.':'Train field troops or withdraw soldiers from the fort. Cannons cannot join convoy duty.'
-    }else{
-      const selected=unit.value
-      const roster=kinds.map(k=>k+':'+c.troops[k]).join(',')
-      if(unit.dataset.roster!==roster){
-        unit.replaceChildren(...kinds.map(k=>new Option(combatTypes[k].name+' · '+c.troops[k],k)))
-        unit.dataset.roster=roster
-      }
-      if(kinds.includes(selected))unit.value=selected
-      controls.append(unit,qty,go)
+    const controls=old?.querySelector('.patrol')||node('details','','patrol')
+    if(!old){
+      const roster=node('div','')
+      const kinds=Object.keys(combatTypes).filter(k=>convoyUnit(k,s.vehicle))
+      controls.picker=forcePicker(roster,kinds)
+      controls.append(node('summary',raid?'Choose raiders':'Choose escorts'),roster)
     }
+    const picker=controls.picker
+    picker.sync(c,busy)
+    const go=node('button',raid?'Raid':'Escort','goldBtn')
     const load=raid?raidCapacity(c,s,net):0
     function quote(){
       const left=Math.max(0,Math.ceil(s.arrival-shippingPanel.now()))
       eta.textContent=left?timer(left):'Arrived'
-      if(!kinds.length)return
-      const k=unit.value,n=qty.valueAsNumber
-      const march=convoyMarch(net,c,s,k)
-      const power=convoyPower(k,s.role)*n
-      qty.max=c.troops[k]
-      const warning=!left?'Delivery complete.':!Number.isInteger(n)||n<1||n>c.troops[k]?'Choose 1–'+c.troops[k]+' units.':
-        march===null||march>=left?'Too far to reach before delivery. Select a closer city or faster unit.':
-        raid&&!load?'Free up '+s.vehicle+' capacity and space for '+s.good+'.':supplyWarning(c,k)
+      const {error,seconds:march,power,quantity}=patrolPlan(picker.read(),c,net,s)
+      const warning=!left?'Delivery complete.':error||(march>=left?'Too far to reach before delivery. Select a closer city or faster units.':
+        raid&&!load?'Free up '+s.vehicle+' capacity and space for '+s.good+'.':'')
       const reach=march?' · '+timer(march)+' to reach':''
       hint.textContent=warning||(raid?power+' attack · Up to '+load+' goods · '+fleets(s.vehicle,load)+(s.guard!==null&&s.guard>=2*power?' · Wipeout risk':s.guard!==null&&s.guard>=power?' · Outmatched':''):'+'+power+' defense · Guards stay until the return trip ends')+reach
       go.disabled=busy||!!warning
-      unit.disabled=qty.disabled=busy
+      go.textContent=(raid?'Raid':'Escort')+(quantity?' · '+quantity:'')
     }
-    go.onclick=()=>{quote();if(!go.disabled)order({convoy:s.role,shipment:s.id,county:c.county,kind:unit.value,quantity:qty.valueAsNumber,id:crypto.randomUUID()},
-      (raid?'Raid launched.':'Escort dispatched.')+' Track the return at the Mayor’s Desk under Marches.')}
-    unit.onchange=()=>{qty.value=1;quote()}
-    qty.oninput=quote
-    row.replaceChildren(head,meta,controls,hint)
+    go.onclick=async()=>{
+      quote()
+      if(go.disabled)return
+      const ok=await order({convoy:s.role,shipment:s.id,county:c.county,units:picker.read(),id:crypto.randomUUID()},
+        (raid?'Raid launched.':'Escort dispatched.')+' Track the return at the Mayor’s Desk under Marches.')
+      if(ok){picker.reset();controls.open=false;controls.oninput()}
+    }
+    controls.oninput=quote
+    const line=node('div','','routeControls')
+    line.append(hint,go)
+    row.replaceChildren(head,meta,controls,line)
     tickRoutes.push(quote)
     quote()
     return row
@@ -204,6 +192,7 @@ const marketPanel=(()=>{
     }
     paint()
     status.scrollIntoView({block:'nearest'})
+    return response?.ok
   }
   form.onsubmit=e=>{
     e.preventDefault()

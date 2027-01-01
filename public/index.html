@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="world.css?v=24">
 <link rel="stylesheet" href="profile.css?v=26">
 <link rel="stylesheet" href="campaign.css?v=1">
+<link rel="stylesheet" href="forces.css?v=1">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -71,7 +72,7 @@
 <button id="transport" aria-haspopup="dialog"><img id="transportIcon" src="wagon.webp" alt=""><span><b>Transport</b><span id="speedBonus"></span></span></button>
 </div>
 <div class="rule"><i></i></div>
-<div class="sub"><h2>Resources</h2><span id="rateTitle">Per hour</span></div>
+<div class="sub"><h2>Resources</h2><span id="rateTitle">Per hour</span><button id="netInfo" aria-haspopup="dialog" hidden>Net per hour ⓘ</button></div>
 <div id="rates"></div>
 </div>
 </section>
@@ -324,6 +325,14 @@
 <p class="guardNote">Only stationed troops defend. Recruits and returning troops wait in the field until you assign them.</p>
 </div>
 </dialog>
+<dialog id="productionDetail" aria-labelledby="netHeading">
+<form method="dialog"><button aria-label="Close production">×</button></form>
+<h2 id="netHeading">Hourly production</h2>
+<p id="productionCity"></p>
+<table><thead><tr><th>Resource</th><th>Gross</th><th>Upkeep</th><th>Net</th></tr></thead>
+<tbody id="netRows"></tbody></table>
+<p>Upkeep covers troops at home and away. Full bins stop gaining stock. Negative rates show how much you need per hour from reserves.</p>
+</dialog>
 <dialog id="siege" aria-labelledby="siegeTitle">
 <button id="closeSiege" aria-label="Close siege">×</button>
 <h2 id="siegeTitle">Star Castle</h2>
@@ -331,11 +340,9 @@
 <form id="battleForm">
 <label>Your city<select id="siegeHome"></select></label>
 <label>Target holding<select id="siegeTarget"></select></label>
-<div id="siegeOrder">
-<label>Troops<select id="siegeUnit"></select></label>
-<label>Quantity<input id="siegeQty" type="number" min="1" value="1" inputmode="numeric" required></label>
-</div>
-<label id="siegeCover" hidden>Escort · one per cannon<select id="siegeEscort"></select></label>
+<div class="forceHeading"><b>Choose your force</b><span>Quantity</span></div>
+<div id="siegeOrder"></div>
+<p id="forceTotal" role="status"></p>
 <label id="lootLabel" hidden>Loot priority<select id="lootGood"></select></label>
 <p id="battleRule"></p>
 <button id="battleGo">Send troops</button>
@@ -424,22 +431,23 @@
 <div class="civHead"><div><h2 id="civTitle"></h2><small id="civPlace"></small></div><button id="civClose" aria-label="Close panel">×</button></div>
 <div id="civBody"></div><div id="civResult" role="status"></div>
 </dialog>
-<script src="map.js?v=35"></script>
+<script src="map.js?v=36"></script>
 <script src="email.js?v=31"></script>
 <script src="cities.js?v=27"></script>
 <script src="world.js?v=25"></script>
 <script src="transport.js?v=28"></script>
 <script src="barracks.js?v=26"></script>
-<script src="desk.js?v=29"></script>
+<script src="desk.js?v=30"></script>
 <script src="spy.js?v=23"></script>
 <script src="garrison.js?v=34"></script>
-<script src="siege.js?v=29"></script>
-<script src="town-hall.js?v=33"></script>
+<script src="forces.js?v=1"></script>
+<script src="siege.js?v=30"></script>
+<script src="town-hall.js?v=34"></script>
 <script src="guild.js?v=29"></script>
 <script src="leaderboard.js?v=26"></script>
 <script src="holdings.js?v=29"></script>
-<script src="market.js?v=23"></script>
-<script src="council.js?v=33"></script>
+<script src="market.js?v=24"></script>
+<script src="council.js?v=34"></script>
 <script src="profile.js?v=28"></script>
 <script src="rulers.js?v=1"></script>
 <script src="app.js?v=18"></script>

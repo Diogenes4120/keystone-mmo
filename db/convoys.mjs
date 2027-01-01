@@ -1,6 +1,6 @@
 import {canFight,allied} from './pacts.mjs'
 import {convoySize} from '../shared/routes.mjs'
-import {lookout,spyPlan,convoyPower,convoyMarch,raidCapacity,supplyWarning} from '../shared/buildings.mjs'
+import {lookout,spyPlan,patrolPlan,raidCapacity} from '../shared/buildings.mjs'
 import {balancesFor,versionGuard} from './storage.mjs'
 import {fights} from './convoy-sql.mjs'
 
@@ -30,20 +30,22 @@ export function visibleConvoys(rows,city,travel){
 }
 
 export async function convoyAction(db,player,body,now,travel,counties){
-  const {county,shipment,id,convoy:role,kind,quantity}=body
+  const {county,shipment,id,convoy:role}=body
   if(!counties.has(county)||typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)||
-     typeof kind!=='string'||!Number.isSafeInteger(quantity)||quantity<1)
+     (body.units===undefined?typeof body.kind!=='string':body.kind!==undefined||body.quantity!==undefined))
     return {error:'Select a city and a valid force.'}
   const [city]=await balancesFor(db,player,county,now)
   if(!city)return {error:'Choose your city.'}
   const routes=(await convoyRead(db,player,now).all()).results
   const s=visibleConvoys(routes,{...city,county},travel).find(r=>r.id===shipment&&r.role===role)
   if(!s)return {error:'Convoy unavailable. Check your scouts and refresh the routes.'}
-  const march=convoyMarch(travel,{...city,county},s,kind)
-  if(march===null||now+march>=s.arrival)return {error:'This force cannot reach the convoy before delivery.'}
-  if(city.troops[kind]<quantity)return {error:'Choose units in the field reserve.'}
-  const warning=supplyWarning(city,kind)
-  if(warning)return {error:warning}
+  const counts=body.units===undefined?{[body.kind]:body.quantity}:body.units
+  const plan=patrolPlan(counts,{...city,county},travel,s)
+  if(plan.error)return plan
+  const {seconds:march,quantity,power,units}=plan
+  if(now+march>=s.arrival)return {error:'This force cannot reach the convoy before delivery.'}
+  // Keep a single interception, cargo reservation and return per convoy.
+  const kind=units.length===1?units[0].kind:JSON.stringify(counts)
   const raid=role==='raid'
   const cargo=raid?raidCapacity(city,s,travel):0
   if(raid&&!cargo)return {error:'Free up transport and storage for the loot.'}
@@ -55,7 +57,7 @@ export async function convoyAction(db,player,body,now,travel,counties){
     WHERE me.county=? AND me.player=? AND s.arrival>?
     AND ${raid?raidAllowed(now)+' AND NOT ':''}${friendly} AND ${versionGuard('me')}
     AND NOT EXISTS(SELECT 1 FROM convoy_orders o WHERE o.shipment=s.id AND o.commander=me.player AND o.action<>?)
-    ON CONFLICT DO NOTHING`).bind(id,role,now,returned,kind,quantity,quantity*convoyPower(kind,role),
+    ON CONFLICT DO NOTHING`).bind(id,role,now,returned,kind,quantity,power,
       convoySize(s.vehicle,cargo),cargo,shipment,county,player,now+march,city.version,role)
   return {statement,conflict:'The convoy or your available forces changed. Refresh the routes.'}
 }

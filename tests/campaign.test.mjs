@@ -160,3 +160,49 @@ test('Small supply shipments can be intercepted even if split into single goods'
   await call(1,t+1,{convoy:'raid',shipment,kind:'scouts',quantity:1})
   assert.equal(own(await call(0,t+seconds)).supplies[0].delivered.Grain,0)
 })
+
+test('Mixed forces march together, draw supplies once, and release each type on return',async()=>{
+  const {db,call}=setup(['Erie','Philadelphia'])
+  db.prepare("INSERT INTO military_orders (id,county,slot,kind,quantity,started,seconds,finish,first_material,first_amount,second_material,second_amount) VALUES(?,'Erie',1,'cannons',5,?,1,?,'Iron',0,'Grain',0)")
+    .bind(crypto.randomUUID(),t-100,t-95).run()
+  const units={infantry:3,cavalry:55,cannons:5,scouts:1}
+  const order={castle:'siege',destination:'Philadelphia',target:1,units}
+  for(const bad of [null,[],{},{cannons:3,infantry:2},{cannons:6,cavalry:10},{scouts:1.2},{rangers:-1},{infantry:'1'},{fake:1},{infantry:1,frigate:1}]){
+    await call(0,t,{...order,units:bad},409)
+  }
+  await call(0,t,{...distant,units},409)
+  const initial=own(await call(0,t))
+  const start=await call(0,t,order),away=own(start)
+  const {returned,arrives}=start.battle
+  assert.equal(away.castle.away,64)
+  assert.equal(away.supplies.length,1)
+  assert.equal(away.supplies[0].quantity,64)
+  assert.deepEqual(away.supplies[0].units,units)
+  assert.deepEqual(away.upkeep,initial.upkeep)
+  assert.deepEqual((await call(0,t,'desk')).movements[0].units,units)
+  await call(0,t,order,409)
+  for(const [k,n] of Object.entries(units))assert.equal(away.troops[k],initial.troops[k]-n)
+  assert.ok(arrives>t&&returned>arrives)
+  assert.equal((await call(0,arrives,'desk')).battles.length,0)
+  const report=(await call(0,returned,'desk')).battles[0]
+  assert.deepEqual(report.units,units)
+  assert.equal(report.outcome.survivors,64)
+  assert.deepEqual(own(await call(0,returned)).troops,initial.troops)
+  const loot=await call(0,returned,{...order,castle:'loot',good:'Fish',units:{scouts:1,cavalry:3}})
+  assert.equal(own(loot).castle.away,4)
+})
+
+test('Hourly stock change agrees with net production, even on a march and at capacity',async()=>{
+  const {hourlyBalance}=await import('../shared/buildings.mjs')
+  const {call}=setup(['Erie','Philadelphia'])
+  const city=own(await call(0,t,distant))
+  const later=own(await call(0,t+3600))
+  assert.equal(city.upkeep.Fish,29.2)
+  for(const g of Object.keys(city.rates)){
+    const {rate,net}=hourlyBalance(city,g)
+    assert.equal(net,city.rates[g]-city.upkeep[g])
+    assert.ok(Math.abs(later.stock[g]-city.stock[g]-rate)<1,g)
+  }
+  assert.ok(hourlyBalance(city,'Fish').rate<0)
+  assert.equal(hourlyBalance(city,'Iron').rate,0)
+})

@@ -52,7 +52,7 @@ export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c
  'duties', json((SELECT json_group_array(json_array(d.origin=c.county AND d.sender=c.slot,d.kind,d.quantity,
     d.started,d.expires,d.recalled,battle.returned,d.rally IS NOT NULL,d.escort,d.march,battle.wiped AND battle.impact IS NULL,
     d.id,d.origin,d.sender,json((SELECT json_group_array(json_array(effective,kind,quantity)) FROM battle_losses WHERE duty=d.id)))) ${duties('c')})),
- 'engagements', json((SELECT json_group_array(json_array(rowid,happened,action,origin=c.county AND sender=c.slot,kind,quantity,returned,hp,good,amount,stone,lumber,rally,escort,wiped,haul,impact,settled)) ${engagements('c')})),
+ 'engagements', json((SELECT json_group_array(json_array(rowid,happened,action,origin=c.county AND sender=c.slot,kind,quantity,returned,hp,good,amount,stone,lumber,rally,escort,wiped,haul,impact,settled,CASE WHEN kind='mixed' AND origin=c.county AND sender=c.slot THEN force END)) ${engagements('c')})),
  'training', json((SELECT json_group_array(json_array(started,first_material,first_amount,second_material,second_amount,finish,kind,quantity,seconds,coal))
                    ${matching('military_orders','c')})),
  'sent', json((SELECT json_group_array(json_array(s.departure,s.good,s.amount,s.vehicle,coalesce(s.home_at,s.arrival),m.price,s.arrival))
@@ -282,7 +282,7 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
     const next=now<Math.min(arrives,end)?arrives:now<end?end:homeAt
     pending.guild=Math.min(pending.guild??Infinity,next)
   }
-  for(const [,time,action,outgoing,kind,n,returned,hp,g,amount,stone,lumber,rally,escort,wiped,haul,impact,settled] of log.engagements.sort((a,b)=>a[0]-b[0])){
+  for(const [,time,action,outgoing,kind,n,returned,hp,g,amount,stone,lumber,rally,escort,wiped,haul,impact,settled,force] of log.engagements.sort((a,b)=>a[0]-b[0])){
     if(time>now)continue
     if(impact!==null&&settled)changes++
     const atImpact=impact??time
@@ -292,7 +292,8 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
     }else if(outgoing){
       if(impact===null&&wiped&&!rally)loss(returned,kind,n,escort)
       if(!rally&&returned>now){
-        deployed(kind,n,escort)
+        if(force)for(const u of JSON.parse(force))deployed(u.kind,u.quantity,u.escort)
+        else deployed(kind,n,escort)
         pending.sortie=Math.min(pending.sortie??Infinity,returned)
       }
       for(const [g,amount] of cargo){
@@ -326,13 +327,14 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   }
   for(const [action,time,returned,kind,n,v,vehicles,g,space,arrival,taken,wiped] of log.patrols){
     if(time>now)continue
+    const patrol=Object.entries(kind.startsWith('{')?JSON.parse(kind):{[kind]:n})
     if(returned>now){
-      deployed(kind,n)
+      for(const [k,count] of patrol)deployed(k,count)
       busyFleet[v]+=vehicles
       pending.convoy=Math.min(pending.convoy??Infinity,returned)
     }
     if(action!=='raid')continue
-    if(wiped)loss(returned,kind,n)
+    if(wiped)for(const [k,count] of patrol)loss(returned,k,count)
     // Commit the maximum possible load until the raiders return. No early
     // disclosure of the result, even through warehouse production limits.
     events.push({time,apply:()=>{reserved[g]+=space}})

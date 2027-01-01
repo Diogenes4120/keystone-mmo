@@ -2,7 +2,7 @@ import {challengeRestriction} from './titles.mjs'
 import {canFight} from './pacts.mjs'
 import {freightGoods} from '../shared/routes.mjs'
 import {guildReads} from './guild.mjs'
-import {siegeSetup,neutralFort,repairCost,spyPlan,combatTypes,supplyWarning,siegePower,escortReady} from '../shared/buildings.mjs'
+import {assaultPlan,siegeSetup,neutralFort,repairCost,spyPlan,combatTypes,supplyWarning,siegePower,escortReady} from '../shared/buildings.mjs'
 import {archiveSql,inventory,balancesFor,versionGuard} from './storage.mjs'
 
 // Lock the marching party at departure. The target is sampled again at impact.
@@ -35,11 +35,14 @@ export async function castleAction(db,player,body,now,travel,counties){
   const destination=repair?null:body.destination,target=repair?null:body.target
   const rally=action==='siege'?body.rally??null:null
   if(rally!==null&&(typeof rally!=='string'||!/^[0-9a-f-]{36}$/i.test(rally)))return {error:'Invalid rally.'}
-  let kind=repair?'':rally?'guild':body.kind,quantity=repair||rally?0:body.quantity
+  const manifest=body.units!==undefined
+  if(manifest&&(repair||body.rally!=null||body.kind!==undefined||body.quantity!==undefined||body.escort!==undefined))
+    return {error:'Choose one marching force.'}
+  let kind=repair?'':rally?'guild':manifest?'mixed':body.kind,quantity=repair||rally?0:body.quantity
   const escort=kind==='cannons'?body.escort:null
   const good=!repair&&freightGoods.includes(body.good)?body.good:''
   if(!repair&&(!counties.has(destination)||!Number.isInteger(target)||target<1||target>5||
-      (!rally&&(typeof kind!=='string'||!Object.hasOwn(combatTypes,kind)||!Number.isInteger(quantity)||quantity<1))||
+      (!rally&&!manifest&&(typeof kind!=='string'||!Object.hasOwn(combatTypes,kind)||!Number.isInteger(quantity)||quantity<1))||
       (loot&&!freightGoods.includes(good))))return {error:'Check the target, troop type and quantity.'}
   // Never let callers attach a title to an attack on a different city.
   const title=!repair&&counties.get(destination).seat?destination:null
@@ -68,13 +71,21 @@ export async function castleAction(db,player,body,now,travel,counties){
     if(src.stock.Stone<stone||src.stock.Lumber<lumber)return {error:'Not enough Stone or Lumber to repair the walls.'}
     hp=dst.castle.maxHp
   }else{
-    if(!rally&&quantity>src.troops[kind])return {error:'You need more field troops. Withdraw troops from the fortress first.'}
+    if(!rally&&!manifest&&quantity>src.troops[kind])return {error:'You need more field troops. Withdraw troops from the fortress first.'}
     if(kind==='cannons'&&!escortReady(src.troops,escort,quantity))return {error:'Choose one available field escort per cannon.'}
-    const warning=!rally&&supplyWarning(src,kind)
+    const warning=!rally&&!manifest&&supplyWarning(src,kind)
     if(warning)return {error:warning}
     if(loot&&hp>0)return {error:'Destroy the Star Castle before looting.'}
     if(!loot&&!hp)return {error:title?'This holding is changing hands.':'The castle has fallen. Choose loot instead.'}
     let units=[{kind,quantity,origin:county,sender:src.slot,escort,landBonus:src.bonus}]
+    if(manifest){
+      const plan=assaultPlan(body.units,src,travel,county,destination)
+      if(plan.error)return plan
+      quantity=plan.quantity
+      units=plan.units.map(u=>({...u,origin:county,sender:src.slot,landBonus:src.bonus}))
+      if(units.length===1&&!units[0].escort)kind=units[0].kind
+      returned=now+siegeSetup+2*plan.seconds
+    }
     if(rally){
       const [,orders]=await db.batch(guildReads(db,player,now))
       units=orders.results.filter(d=>d.rally===rally&&!d.returned&&d.destination===destination&&d.target===target)
@@ -92,7 +103,7 @@ export async function castleAction(db,player,body,now,travel,counties){
       }
       quantity=units.reduce((n,d)=>n+d.quantity*(d.escort?2:1),0)
     }
-    for(const unit of units){
+    if(!manifest)for(const unit of units){
       const route=spyPlan(travel,unit.origin,destination,unit.kind,unit.landBonus)
       if(!route)return {error:'No route to this city.'}
       returned=Math.max(returned,now+siegeSetup+2*route.seconds)

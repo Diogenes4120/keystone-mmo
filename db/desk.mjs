@@ -1,3 +1,4 @@
+import {forceRoster} from '../shared/buildings.mjs'
 import {warnings,incomingSql} from './battles.mjs'
 import {fights,stolen} from './convoy-sql.mjs'
 import {freightGoods} from '../shared/routes.mjs'
@@ -27,6 +28,16 @@ const trade=`SELECT CASE WHEN s.arrival<=? THEN ${stolen} ELSE 0 END AS stolen,s
  LEFT JOIN ${fights} f ON f.shipment=s.id WHERE (s.origin=? AND s.sender=? AND departure>=? AND departure<?)
  OR (s.destination=? AND s.recipient=? AND arrival>=? AND (arrival<? OR ?=1))
  ORDER BY s.departure DESC`
+function formatRoster(m){
+  if(m.roster)m.units=forceRoster(JSON.parse(m.roster))
+  delete m.roster
+  if(m.kind?.startsWith('{')){
+    m.units=JSON.parse(m.kind)
+    m.kind='mixed'
+  }
+  return m
+}
+
 // In-transit rows deliberately contain no result, cargo captured, detection
 // or casualty information. All phases use the dispatch clock, even offline.
 async function marches(db,county,slot,now){
@@ -46,7 +57,7 @@ async function marches(db,county,slot,now){
        m.kind,1 AS quantity FROM spy_missions m JOIN cities d ON d.county=m.destination AND d.slot=m.target
        WHERE m.origin=? AND m.sender=? AND m.returned>?`),
     active(`SELECT e.action AS type,e.destination,COALESCE(d.name,'Vacant holding') AS name,e.happened AS start,COALESCE(e.impact,(e.returned+e.happened)/2) AS arrival,
-       e.returned AS homeAt,e.kind,e.quantity,e.escort FROM castle_events e LEFT JOIN cities d ON d.county=e.destination AND d.slot=e.target
+       e.returned AS homeAt,e.kind,e.quantity,e.escort,CASE WHEN e.kind='mixed' THEN e.force END AS roster FROM castle_events e LEFT JOIN cities d ON d.county=e.destination AND d.slot=e.target
        WHERE e.origin=? AND e.sender=? AND e.returned>? AND e.rally IS NULL AND e.action<>'repair'`),
     active(`SELECT * FROM (SELECT CASE WHEN u.rally IS NULL THEN 'defend' WHEN e.id IS NULL THEN 'assemble' ELSE 'rally' END AS type,
        u.destination,d.name,COALESCE(e.happened,u.started) AS start,
@@ -58,7 +69,7 @@ async function marches(db,county,slot,now){
        LEFT JOIN castle_events e ON e.rally=u.rally AND u.recalled IS NULL
        WHERE u.origin=? AND u.sender=?) WHERE homeAt>? AND (quantity>0 OR (escort IS NOT NULL AND cover>0))`)
   ])
-  return sets.flatMap(s=>s.results).sort((a,b)=>a.homeAt-b.homeAt)
+  return sets.flatMap(s=>s.results).map(formatRoster).sort((a,b)=>a.homeAt-b.homeAt)
 }
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store'}})
 export async function cityDesk(db,player,now,params,counties){
@@ -85,7 +96,7 @@ export async function cityDesk(db,player,now,params,counties){
   const intel=await cityIntelligence(db,player,county,now,start,end)
   const incoming=day===today?warnings((await db.prepare(incomingSql).bind(player,player).all()).results,{...after,county},now):[]
   const movements=day===today?await marches(db,county,city.slot,now):[]
-  const {results:battles}=await db.prepare(`SELECT e.action,e.happened,e.returned,e.kind,e.quantity,e.escort,e.attack,e.defense,
+  const {results:battles}=await db.prepare(`SELECT e.action,e.happened,e.returned,e.kind,e.quantity,e.escort,CASE WHEN e.kind='mixed' THEN e.force END AS roster,e.attack,e.defense,
     e.impact,e.outcome,e.damage,e.hp,e.good,e.amount,e.haul,e.prize,src.name AS fromName,CASE WHEN instr(e.destination,' · ')>0 THEN e.destination ELSE dst.name END AS toName,
     COALESCE(e.defender,dst.player)<>? AS outgoing
     FROM castle_events e JOIN cities src ON src.county=e.origin AND src.slot=e.sender
@@ -121,6 +132,7 @@ export async function cityDesk(db,player,now,params,counties){
     WHERE o.county=? AND o.slot=? AND o.commander=? AND o.returned>=? AND o.returned<? AND o.returned<=?
       AND f.offense>0 AND (o.action='escort' OR f.guard<2*f.offense)`).bind(county,city.slot,player,start,end,now).all()
   battles.push(...encounters)
+  battles.forEach(formatRoster)
   battles.sort((a,b)=>b.returned-a.returned)
   return json({county,slot:city.slot,incoming,movements,battles,name:city.name,first,day,today,now,gold,tax,output,upkeep,shipments,...intel})
 }

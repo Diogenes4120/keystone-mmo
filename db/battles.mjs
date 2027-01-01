@@ -6,7 +6,7 @@ import {settleTitles} from './titles.mjs'
 
 const total=units=>units.reduce((sum,u)=>sum+u.quantity,0)
 function groups(party){
-  return party.flatMap(({escort,...u})=>escort?[{...u,side:'attack'},{...u,kind:escort,side:'attack'}]:[{...u,side:'attack'}])
+  return party.flatMap(({escort,...u})=>escort?[{...u,escort,side:'attack'},{...u,kind:escort,side:'attack'}]:[{...u,side:'attack'}])
 }
 
 // Round once per army, then distribute losses by largest remainder. Splitting
@@ -40,7 +40,7 @@ export function fight(e,src,dst){
   // Gun crews depend on surviving escorts. Guns without cover are abandoned.
   for(let i=0;i<attackers.length;i++){
     if(attackers[i].kind==='cannons'){
-      const guard=party.find(p=>p.duty===attackers[i].duty)?.escort
+      const guard=attackers[i].escort
       if(guard)attackLoss[i].quantity=Math.max(attackLoss[i].quantity,attackLoss[i+1].quantity)
       else attackLoss[i].quantity=attackers[i].quantity
     }

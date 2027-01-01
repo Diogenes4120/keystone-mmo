@@ -13,8 +13,20 @@ const townHall=(()=>{
   const balance=(city,key)=>key==='Gold'?city.treasury.balance:city.stock[key]
   const priced=(materials,level)=>level>=levelCap?[]:[{name:'Gold',amount:goldFee(level)},...materials]
   const shortfall=(city,cost)=>city?cost.filter(c=>c.amount>balance(city,c.name)):[]
-  function isFull(city,g){
-    return city&&city.stock[g]+city.reserved[g]>=city.storehouse.capacity
+  const isFull=(city,g)=>city&&city.stock[g]+city.reserved[g]>=city.storehouse.capacity
+  const signed=n=>(n>0?'+':'')+fmt(n)
+  const breakdown=el('productionDetail')
+  function showRates(city){
+    el('productionCity').textContent=city.name+' · '+city.county
+    el('netRows').innerHTML=freightGoods.map(g=>{
+      const {gross,upkeep,rate,full}=hourlyBalance(city,g)
+      return '<tr><th scope="row">'+item(g)+g+'</th><td>'+fmt(gross)+'</td><td>'+(upkeep?'−'+fmt(upkeep):'—')+'</td>'+
+        '<td class="'+(rate<0?'deficit':'')+'">'+signed(rate)+(full?' <small>Full</small>':'')+'</td></tr>'
+    }).join('')
+  }
+  el('netInfo').onclick=()=>{
+    const city=owner()
+    if(city){showRates(city);breakdown.showModal()}
   }
   function resourceRates(){
     if(!province)return
@@ -24,17 +36,18 @@ const townHall=(()=>{
     badge.textContent=city?fmt(city.treasury.balance)+' Gold':''
     el('openHall').hidden=!city
     el('openHall').title=city?'City Center · Town Hall Lv. '+city.treasury.level+' · +'+fmt(city.treasury.rate)+' Gold/h':'View buildings'
-    const rates=freightGoods.map((g,i)=>city?.rates[g]??base[i])
-    el('rateTitle').textContent=city&&Object.values(city.upkeep).some(Boolean)?'Net per hour':'Per hour'
-    const max=Math.max(...rates)
+    el('rateTitle').hidden=!!city
+    el('netInfo').hidden=!city
+    if(breakdown.open)city?showRates(city):breakdown.close()
+    const balances=freightGoods.map((g,i)=>city?hourlyBalance(city,g):{rate:base[i]})
+    const max=Math.max(1,...balances.map(b=>Math.abs(b.rate)))
     Array.from(el('rates').children).forEach((row,i)=>{
+      const {rate,gross,upkeep,full}=balances[i],good=freightGoods[i]
       const output=row.querySelector('strong')
-      const good=freightGoods[i],cost=city?.upkeep[good]||0,net=rates[i]-cost
-      const paused=isFull(city,good)&&net>=0
-      output.textContent=paused?'Full':fmt(net)
-      row.classList.toggle('deficit',net<0)
-      row.title=city?fmt(city.stock[good])+' '+good+' in storage · '+fmt(rates[i])+' produced − '+fmt(cost)+' upkeep per hour'+(paused?' · Storage full':''):''
-      row.querySelector('.bar div').style.width=(paused?0:Math.min(100,Math.abs(net)/max*100))+'%'
+      output.textContent=full?'0 · Full':city?signed(rate):fmt(rate)
+      row.classList.toggle('deficit',rate<0)
+      row.title=city?fmt(city.stock[good])+' '+good+' in storage · '+fmt(gross)+' produced − '+fmt(upkeep)+' upkeep per hour'+(full?' · Storage full':''):''
+      row.querySelector('.bar div').style.width=Math.abs(rate)/max*100+'%'
     })
   }
   const cards=new Map()
@@ -86,13 +99,15 @@ const townHall=(()=>{
     const max=!yard&&level===levelCap
     const name=yard?yard.name:facilities[id].name
     const quantity=city?.fleet[key]??1
-    const rate=yard?null:(city?.rates[key]??buildingRate(base,level))
-    const info=yard?quantity+' '+key+(quantity===1?'':'s')+' in fleet':'Lv. '+level+' · '+(isFull(city,key)?key+' full':fmt(rate)+' '+key+'/h')
+    const gross=yard?null:(city?.rates[key]??buildingRate(base,level))
+    const balance=!yard&&city?hourlyBalance(city,key):null
+    const rate=balance?.net??gross
+    const info=yard?quantity+' '+key+(quantity===1?'':'s')+' in fleet':'Lv. '+level+' · '+(balance?.full?'0 '+key+'/h · Full':signed(rate)+' '+key+'/h net')
     const seconds=yard?yard.seconds:upgradeSeconds(level)
     const action=yard?'Build '+key:'Upgrade'
     const canStart=city&&!missing.length&&!max&&!end
     return {yard,key,name,level,rate,info,seconds,action,max,end,cost,missing,canStart,
-      next:yard?null:buildingRate(rate,2)}
+      balance,next:yard?null:buildingRate(gross,2)-(balance?.upkeep||0)}
   }
   function art(node,id){
     node.classList.toggle('watchArt',id===watchName)
@@ -161,6 +176,7 @@ const townHall=(()=>{
     if(v.fort)showFort(city)
     el('bins').hidden=!v.storage||!city
     if(v.storage&&city)el('bins').innerHTML=storedGoods(city)
+    el('netNote')?.remove()
     el('outputLine').innerHTML=v.watch?
       '<span>Warning time</span><b>'+duration(v.rate)+(v.max?'':' <span class="advance">→</span> '+duration(v.next))+'</b>':v.ship?
       '<span>Attack · Fort defense</span><b>'+v.ship.attack+' · '+v.ship.fortDefense+'</b>':v.fort?
@@ -168,6 +184,10 @@ const townHall=(()=>{
       '<span>Per good · '+fmt(safeCapacity(v.rate))+' safe</span><b>'+fmt(v.rate)+(v.max?'':' <span class="advance">→</span> '+fmt(v.next))+'</b>':v.yard?
       '<span><img width="40" alt="" src="'+v.key+'.webp">'+shippingPanel.vehicles[v.key].name+'</span><b>'+shippingPanel.vehicles[v.key].capacity+' units per trip</b>':
       '<span>'+item(v.hall?'Gold':v.key)+(v.hall?'Gold':v.key)+' per hour</span><b>'+fmt(v.rate)+(v.max?'':' <span class="advance">→</span> '+fmt(v.next))+'</b>'
+    if(v.balance){
+      const {gross,upkeep,full}=v.balance
+      el('outputLine').insertAdjacentHTML('afterend','<p id="netNote">'+fmt(gross)+' produced − '+fmt(upkeep)+' upkeep'+(full?' · Full, storing 0/h':'')+'</p>')
+    }
     el('construction').innerHTML=v.max?'<p>Maximum level reached.</p>':
       '<div class="hallSub"><h4>'+(paid?'Paid':v.ship||v.yard?'Build cost':'Upgrade cost')+'</h4><span>In stock / '+(paid?'Paid':'Needed')+'</span></div>'+
       v.cost.map(c=>{

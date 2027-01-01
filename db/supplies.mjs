@@ -1,4 +1,4 @@
-import {fieldSupply,supplyRoad,isShip} from '../shared/buildings.mjs'
+import {forceRoster,fieldSupply,supplyRoad,isShip} from '../shared/buildings.mjs'
 import {fights,stolen} from './convoy-sql.mjs'
 import {balancesFor,versionGuard} from './storage.mjs'
 
@@ -6,10 +6,10 @@ import {balancesFor,versionGuard} from './storage.mjs'
 // names a siege (a), rally detachment (r) or allied garrison order (d).
 export const fieldLoads=`SELECT substr(s.id,3,38) AS mission,s.good,s.arrival,s.amount,${stolen} AS taken
   FROM shipments s LEFT JOIN ${fights} f ON f.shipment=s.id WHERE s.recipient=0`
-const missions=`SELECT 'a:'||id AS mission,kind,quantity,escort,destination,happened AS start,impact AS deadline,0 AS guard
+const missions=`SELECT 'a:'||id AS mission,kind,quantity,escort,destination,happened AS start,impact AS deadline,0 AS guard,CASE WHEN kind='mixed' THEN force END AS roster
  FROM castle_events WHERE origin=? AND sender=? AND commander=? AND rally IS NULL AND impact>? AND settled=0
  UNION ALL SELECT (CASE WHEN d.rally IS NULL THEN 'd:' ELSE 'r:' END)||d.id,d.kind,d.quantity,d.escort,d.destination,
- COALESCE(e.happened,d.started+d.march),COALESCE(e.impact,d.expires),d.rally IS NULL
+ COALESCE(e.happened,d.started+d.march),COALESCE(e.impact,d.expires),d.rally IS NULL,NULL
  FROM deployments d LEFT JOIN castle_events e ON e.rally=d.rally
  WHERE d.origin=? AND d.sender=? AND d.commander=? AND d.recalled IS NULL
  AND (d.rally IS NULL OR e.settled=0) AND COALESCE(e.impact,d.expires)>?
@@ -18,7 +18,14 @@ const missions=`SELECT 'a:'||id AS mission,kind,quantity,escort,destination,happ
 export async function supplyOrders(db,city,player,now,travel){
   const {county,slot,bonus}=city,args=[county,slot,player,now]
   const {results}=await db.prepare(missions).bind(...args,...args).all()
-  const orders=results.filter(o=>!isShip(o.kind))
+  const orders=results.filter(o=>{
+    if(o.roster){
+      o.units=forceRoster(JSON.parse(o.roster).filter(u=>!isShip(u.kind)))
+      o.quantity=Object.values(o.units).reduce((sum,n)=>sum+n,0)
+    }
+    delete o.roster
+    return o.quantity&&!isShip(o.kind)
+  })
   if(!orders.length)return []
   const loads=(await db.prepare(fieldLoads+' AND s.origin=? AND s.sender=? AND s.merchant=? AND s.home_at>?').bind(county,slot,player,now-2*86400).all()).results
   for(const o of orders){
@@ -55,6 +62,8 @@ export async function resupply(db,player,body,now,travel,counties){
 
 export async function suppliedForce(db,event){
   const party=JSON.parse(event.force)
+  // One delivery feeds the whole land force. Guild detachments have separate orders.
+  const land=event.kind==='mixed'?party.reduce((sum,u)=>sum+(isShip(u.kind)?0:u.quantity*(u.escort?2:1)),0):0
   if(!party.some(u=>!isShip(u.kind)&&fieldSupply(u.quantity,u.escort,event.impact-event.happened).scale<1))return party
   const loads=(await db.prepare(fieldLoads+' AND s.destination=? AND s.arrival BETWEEN ? AND ?').bind(event.destination,event.happened,event.impact).all()).results
   for(const unit of party){
@@ -62,7 +71,7 @@ export async function suppliedForce(db,event){
     const key=unit.duty?'r:'+unit.duty:'a:'+event.id
     const delivered={Grain:0,Iron:0}
     for(const s of loads)if(s.mission===key)delivered[s.good]+=s.amount-s.taken
-    unit.scale=fieldSupply(unit.quantity,unit.escort,event.impact-event.happened,false,delivered).scale
+    unit.scale=fieldSupply(land||unit.quantity,land?null:unit.escort,event.impact-event.happened,false,delivered).scale
   }
   return party
 }

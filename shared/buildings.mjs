@@ -277,3 +277,60 @@ export function supplyRoad(net,origin,destination,bonus,guard){
   // the way along its road. Reinforcements take delivery at the allied fort.
   return guard?seconds:Math.max(15,Math.ceil(seconds/4))
 }
+
+// A manifest counts every selected unit exactly once, including gun escorts.
+export function forceRoster(party){
+  const counts={}
+  for(const {kind,quantity,escort} of party){
+    counts[kind]=(counts[kind]||0)+quantity
+    if(escort)counts[escort]=(counts[escort]||0)+quantity
+  }
+  return counts
+}
+export function planForce(counts,city,route,assault=false){
+  if(!counts||typeof counts!=='object'||Array.isArray(counts)||!Object.keys(counts).length)
+    return {error:'Select at least one unit type.'}
+  if(Object.keys(counts).some(k=>!Object.hasOwn(combatTypes,k)))return {error:'Unknown unit type.'}
+  const units=[]
+  let quantity=0,land=0,seconds=0,guns=counts.cannons??0
+  // Fixed order makes escort assignment and combat independent of click order.
+  for(const kind of Object.keys(combatTypes)){
+    if(!Object.hasOwn(counts,kind))continue
+    const n=counts[kind],ready=city.troops[kind]||0
+    if(!Number.isSafeInteger(n)||n<1||n>ready)
+      return {error:combatTypes[kind].name+' · '+(ready?'Enter 1–'+ready+'.':'No units in the field reserve.')}
+    const march=route(kind)
+    if(march==null)return {error:'No route for '+combatTypes[kind].name+'.'}
+    const warning=supplyWarning(city,kind)
+    if(warning)return {error:warning}
+    seconds=Math.max(seconds,march)
+    quantity+=n
+    if(!isShip(kind))land+=n
+    if(assault&&kind==='cannons')continue
+    const cover=assault&&!isShip(kind)?Math.min(n,guns):0
+    if(cover){
+      units.push({kind:'cannons',quantity:cover,escort:kind})
+      guns-=cover
+    }
+    if(n>cover)units.push({kind,quantity:n-cover,escort:null})
+  }
+  if(assault&&guns)return {error:'Select '+guns+' more land '+(guns===1?'soldier':'soldiers')+' or fewer cannons. Each gun needs one escort.'}
+  return {units,quantity,land,seconds}
+}
+export function assaultPlan(counts,city,travel,origin,destination){
+  return planForce(counts,city,k=>spyPlan(travel,origin,destination,k,city.bonus)?.seconds,true)
+}
+export function patrolPlan(counts,city,travel,shipment){
+  const plan=planForce(counts,city,k=>convoyMarch(travel,city,shipment,k))
+  if(!plan.error)plan.power=plan.units.reduce((sum,u)=>sum+convoyPower(u.kind,shipment.role)*u.quantity,0)
+  return plan
+}
+
+// Use the same hourly demand as the inventory replay. A full bin still
+// supplies troops directly, and negative rates always show the shortfall.
+export function hourlyBalance(city,good,gross=city.rates[good]){
+  const upkeep=city.upkeep[good]||0
+  const net=gross-upkeep
+  const full=net>0&&city.stock[good]+city.reserved[good]>=city.storehouse.capacity
+  return {gross,upkeep,net,full,rate:full?0:net}
+}

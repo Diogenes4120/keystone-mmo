@@ -4,6 +4,8 @@ const mayorsDesk=(()=>{
   const tabs=[...el('deskTabs').children]
   let state,report,tab=0,serial=0,followToday=true
   const fmt=n=>n.toLocaleString('en-US')
+  const composition=m=>m.units?Object.entries(m.units).map(([k,n])=>fmt(n)+' '+unitName(k,n)).join(' · '):
+    fmt(m.quantity)+' '+(m.kind==='guild'?'guild troops':unitName(m.kind,m.quantity))
   const unitName=(kind,n)=>n===1?({cannons:'Cannon',rangers:'Ranger',dragoons:'Dragoon'}[kind]||combatTypes[kind].name):
     ({frigate:'Frigates',lineShip:'Ships of the Line'}[kind]||combatTypes[kind].name)
   const localTime=t=>new Date(t*1000).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})
@@ -87,7 +89,7 @@ const mayorsDesk=(()=>{
           const status=!left?o.pending[g]?o.pending[g]+' in transit':'Supplied':late?'Too late':!c.availableFleet.wagon?'No free wagon':!amount?'Out of stock':'Send '+amount+' '+g
           return '<button data-load="'+g+'" data-order="'+o.mission+'" data-amount="'+amount+'" '+(dispatching||late||!amount?'disabled':'')+'><span>'+(g==='Grain'?'Rations':'Ammo')+' · '+o.delivered[g]+'/'+o.need+'</span><span>'+status+'</span></button>'
         }).join('')
-        return '<article class="supplyCard"><div class="supplyHead"><b>'+fmt(o.quantity)+' '+unitName(o.kind,o.quantity)+(o.escort?' + escorts':'')+' · '+html(o.destination)+'</b><strong>'+Math.floor(kit.scale*100)+'% now</strong></div>'+
+        return '<article class="supplyCard"><div class="supplyHead"><b>'+composition(o)+(o.escort?' + escorts':'')+' · '+html(o.destination)+'</b><strong>'+Math.floor(kit.scale*100)+'% now</strong></div>'+
           '<progress max="1" value="'+kit.scale+'"></progress><small>'+Math.floor(strength.scale*100)+'% at '+(o.guard?'end of duty':'impact')+' with delivered supplies'+(o.need?' · Wagon ETA '+clock(o.seconds):' · Fully equipped')+'</small>'+
           (o.need?cargo:'')+'</article>'
       }).join('')+'<button id="supplyRoutes">Escort or intercept wagons ›</button>'
@@ -110,7 +112,7 @@ const mayorsDesk=(()=>{
     const rows=report.movements
     return supplyCards()+heading('Marches & caravans',rows.length+' active')+
       (rows.length?rows.map((m,i)=>{
-        const group=m.good?fmt(m.amount)+' '+m.good:m.quantity+' '+unitName(m.kind,m.quantity)+(m.vehicles?' + '+m.vehicles+' × '+m.vehicle:'')+(m.escort?' + '+(m.cover??m.quantity)+' escorts':'')
+        const group=m.good?fmt(m.amount)+' '+m.good:composition(m)+(m.vehicles?' + '+m.vehicles+' × '+m.vehicle:'')+(m.escort?' + '+(m.cover??m.quantity)+' escorts':'')
         const leg=['siege','loot','rally'].includes(m.type)?'Impact '+localTime(m.arrival)+' ET · '+clock(m.arrival-m.start)+' out':['raid','escort'].includes(m.type)?'Convoy duty':m.type==='assemble'?'Awaiting launch':m.arrival===m.start?'Already stationed':clock(m.arrival-m.start)+' one way'
         return '<article class="marchCard" data-trip="'+i+'"><div><b>'+(m.good?convoySize(m.type,m.amount)+' × ':'')+missionNames[m.type]+' · '+html(m.name)+'</b><strong></strong></div>'+
           '<small>'+group+' → '+html(m.destination)+'</small><progress max="1"></progress>'+
@@ -140,7 +142,7 @@ const mayorsDesk=(()=>{
     return heading('Battle reports',rows.length+' recorded')+(rows.length?rows.map((m,i)=>{
       if(m.action==='raid'||m.action==='escort'){
         const result=m.amount?fmt(m.amount)+' '+m.good+(m.action==='raid'?' recovered':' lost'):'Raid repelled'
-        return '<details class="fieldReport" '+(i?'':'open')+'><summary>'+missionNames[m.action]+' · '+html(m.origin)+' → '+html(m.destination)+'<small>'+localTime(m.returned)+' · '+result+'</small></summary><div class="intelBody">'+fmt(m.quantity)+' '+unitName(m.kind,m.quantity)+' · '+fmt(m.attack)+' attack vs. '+fmt(m.defense)+' escort defense</div></details>'
+        return '<details class="fieldReport" '+(i?'':'open')+'><summary>'+missionNames[m.action]+' · '+html(m.origin)+' → '+html(m.destination)+'<small>'+localTime(m.returned)+' · '+result+'</small></summary><div class="intelBody">'+composition(m)+' · '+fmt(m.attack)+' attack vs. '+fmt(m.defense)+' escort defense</div></details>'
       }
       const title=(m.outgoing?'Attack on '+html(m.toName):'Defense against '+html(m.fromName))
       const lossList=side=>Object.entries(m.outcome.losses[side]).map(([kind,n])=>fmt(n)+' '+unitName(kind,n)).join(', ')||'None'
@@ -149,7 +151,7 @@ const mayorsDesk=(()=>{
         (m.amount?fmt(m.amount)+' '+m.good+' looted':'No supplies taken'):
         (m.hp?fmt(m.damage)+' wall damage':'Star Castle destroyed')+' · No loot'
       return '<details class="fieldReport" '+(i?'':'open')+'><summary>'+title+'<small>'+localTime(m.returned)+' · '+result+'</small></summary>'+
-        '<div class="intelBody"><p>'+fmt(m.quantity)+' '+(m.kind==='guild'?'guild troops':unitName(m.kind,m.quantity))+(m.escort?' + '+fmt(m.quantity)+' '+combatTypes[m.escort].name:'')+' · '+fmt(m.attack)+' attack vs. '+fmt(m.defense)+' defense</p>'+
+        '<div class="intelBody"><p>'+composition(m)+(m.escort?' + '+fmt(m.quantity)+' '+combatTypes[m.escort].name:'')+' · '+fmt(m.attack)+' attack vs. '+fmt(m.defense)+' defense</p>'+
         '<b>'+fmt(m.hp)+' wall HP remaining</b>'+details+(m.prize?'<p>'+html(m.prize)+'</p>':'')+(m.outgoing?'<p>Troops '+(m.returned>report.now?'return':'returned')+' at '+localTime(m.returned)+' ET</p>':'')+'</div></details>'
     }).join(''):empty('No battles on this date.'))
   }
