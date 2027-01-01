@@ -112,12 +112,15 @@ const keystoneAccount=(()=>{
     if(view==='signup'||view==='login')return view
     try{return localStorage.getItem('keystone-returning')?'login':'signup'}catch{return 'signup'}
   }
+  let interacted=true
+  for(const event of ['pointerdown','keydown','touchstart'])window.addEventListener(event,()=>{interacted=true},{passive:true})
   async function request(path,init={}){
     await ready
     if(!path.startsWith('/api/'))throw Error('Invalid game endpoint')
     if(!connected||!auth?.currentUser)return Response.json({error:'Log in with a verified email to play.'},{status:401})
     const headers=new Headers(init.headers)
     headers.set('X-Keystone-Token',await auth.currentUser.getIdToken())
+    if(interacted&&!document.hidden){headers.set('X-Keystone-Active','1');interacted=false}
     return fetch(path,{...init,headers,redirect:'error'})
   }
   async function enter(){

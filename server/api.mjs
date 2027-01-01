@@ -1,3 +1,5 @@
+import {touch,status,sweep,vacation} from '../db/vacation.mjs'
+import {settleBattles} from '../db/battles.mjs'
 import {citiesApi} from '../db/cities.mjs'
 import {profileApi,canPlay} from '../db/profile.mjs'
 import {transportApi} from '../db/transport.mjs'
@@ -5,7 +7,7 @@ import {VerificationUnavailable,projectSettings,verifyIdentity,enroll,linkedPlay
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const fail=(error,status)=>reply({error},status)
-const endpoints=['/api/account','/api/profile','/api/cities','/api/transport','/api/town-hall']
+const endpoints=['/api/vacation','/api/account','/api/profile','/api/cities','/api/transport','/api/town-hall']
 export async function api(request,env){
   const url=new URL(request.url),path=url.pathname
   if(!endpoints.includes(path))return fail('Not found.',404)
@@ -30,12 +32,35 @@ export async function api(request,env){
   if(!identity)return fail('Could not confirm your session. Please log in again.',401)
   if(path==='/api/account'){
     const player=await enroll(env.DB,identity)
+    if(player){
+      const now=Math.floor(Date.now()/1000)
+      await settleBattles(env.DB,now)
+      await sweep(env.DB,now)
+      await touch(env.DB,player,now)
+    }
     return player?reply({ok:true}):fail('This holding could not be linked. Contact the game owner.',409)
   }
   const player=await linkedPlayer(env.DB,identity.subject)
   if(!player)return fail('Please log in again.',401)
+  const now=Math.floor(Date.now()/1000)
+  if(path==='/api/cities' || path==='/api/vacation' || (write&&path==='/api/profile')){
+    await settleBattles(env.DB,now)
+    await sweep(env.DB,now)
+  }
+  if(write||request.headers.get('X-Keystone-Active')==='1')await touch(env.DB,player,now)
+  if(path==='/api/vacation'){
+    if(!write)return reply({vacation:await status(env.DB,player)})
+    const body=await request.json().catch(()=>null)
+    const error=await vacation(env.DB,player,now,body?.action)
+    return error?fail(error,409):reply({ok:true})
+  }
+  if(write&&await status(env.DB,player))return fail('Vacation mode is active. Return from your profile to play.',409)
   if(path==='/api/profile')return profileApi(request,env.DB,player)
   if(write&&!await canPlay(env.DB,player))return reply({error:'Choose a player name to join Keystone.',needsProfile:true},403)
   if(path==='/api/cities')return citiesApi(request,env.DB,player)
-  return transportApi(request,env.DB,player,undefined,path==='/api/town-hall')
+  try{return await transportApi(request,env.DB,player,undefined,path==='/api/town-hall')}
+  catch(e){
+    if(String(e).includes('Town on vacation'))return fail('This holding is protected by vacation mode.',409)
+    throw e
+  }
 }

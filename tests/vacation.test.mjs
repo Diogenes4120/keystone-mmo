@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {openGame} from '../server/database.mjs'
+import {vacation,sweep,status} from '../db/vacation.mjs'
+import {inventory,cityArchive} from '../db/storage.mjs'
+const day=86400,now=Math.floor(Date.now()/1000)
+function fixture(t){
+ const db=openGame(':memory:')
+ t.after(()=>db.close())
+ const run=(sql,...args)=>db.prepare(sql).bind(...args).run()
+ const found=(player,county='Adams')=>run("INSERT INTO cities(county,player,slot,name,founded,gold_since) VALUES(?,?,1,'Test',?,?)",county,player,now-3600,now-3600)
+ found('a')
+ const state=(at,player='a')=>inventory(db.prepare(cityArchive).bind('Adams',player).all().results[0].archive,at)
+ return {db,found,run,state}
+}
+test('vacation freezes both holdings and never catches up',async t=>{
+ const {db,found,state,run}=fixture(t)
+ found('a','Adams · Count')
+ const before=state(now)
+ assert.equal(await vacation(db,'a',now,'start'),null)
+ assert.equal((await status(db,'a')).unlock,now+7*day)
+ assert.ok(await vacation(db,'a',now+7*day-1,'end'))
+ assert.throws(()=>run("INSERT INTO garrison_moves VALUES('x','Adams · Count',1,'infantry',1,?)",now),/vacation/)
+ assert.equal(state(now+40*day).treasury.balance,before.treasury.balance)
+ await sweep(db,now+40*day)
+ assert.equal(await vacation(db,'a',now+40*day,'end'),null)
+ assert.deepEqual(state(now+40*day).stock,before.stock)
+ assert.equal(state(now+40*day+3600).treasury.balance,before.treasury.balance+10)
+})
+test('expired home frees its slot without transferring inventory',async t=>{
+ const {db,found,state,run}=fixture(t)
+ run("INSERT INTO garrison_moves VALUES('x','Adams',1,'infantry',1,?)",now)
+ run("UPDATE town_activity SET seen=?",now)
+ await sweep(db,now+30*day-1)
+ assert.ok(state(now))
+ await sweep(db,now+30*day)
+ found('b')
+ assert.equal(state(now,'b').version,0)
+})
+test('attack and vacation mutually exclude each other in either order',async t=>{
+ const {db,found,run}=fixture(t)
+ found('b','York')
+ const attack=()=>run(`INSERT INTO castle_events(id,action,origin,sender,destination,target,happened,returned,kind,quantity,attack,defense,hp,damage,good,amount,stone,lumber,impact,settled)
+ VALUES('battle','siege','York',1,'Adams',1,?,?,'infantry',1,1,1,1,0,'',0,0,0,?,0)`,now,now+100,now+50)
+ attack()
+ for(const who of ['a','b'])assert.ok(await vacation(db,who,now,'start'))
+ run('DELETE FROM castle_events')
+ assert.equal(await vacation(db,'a',now,'start'),null)
+ assert.throws(attack,/vacation/)
+})
+test('tax on a sleeping town stays flat, including after return',async t=>{
+ const {db,found,run,state}=fixture(t)
+ found('b','York')
+ run(`INSERT INTO castle_events(id,action,origin,sender,destination,target,happened,returned,kind,quantity,attack,defense,hp,damage,good,amount,stone,lumber,prize,commander,awarded)
+ VALUES('past','siege','York',1,'Adams · Count',1,?,?,'infantry',1,1,1,1,0,'',0,0,0,'Adams · Count','b',1)`,now-100,now-50)
+ assert.equal(await vacation(db,'a',now,'start'),null)
+ assert.equal(state(now+10*day).treasury.tax.Count,0)
+ assert.equal(await vacation(db,'a',now+10*day,'end'),null)
+ assert.ok(state(now+11*day).treasury.tax.Count>0)
+})
+test('transport reads a frozen town',async t=>{
+ const {db}=fixture(t)
+ const {transportApi}=await import('../db/transport.mjs')
+ await vacation(db,'a',now,'start')
+ const response=await transportApi(new Request('https://example.org/api/transport'),db,'a',now+day)
+ const data=await response.json()
+ assert.equal(data.cities[0].treasury.rate,0)
+})
+test('queued construction prevents entry and new orders fail after activation',async t=>{
+ const {db,run}=fixture(t)
+ const build=()=>run(`INSERT INTO upgrades(county,slot,good,level,built,increment,first_material,first_amount,second_material,second_amount,started)
+ VALUES('Adams',1,'Grain',2,?,1,'Iron',1,'Lumber',1,?)`,now+600,now)
+ build()
+ assert.ok(await vacation(db,'a',now,'start'))
+ run('DELETE FROM upgrades')
+ assert.equal(await vacation(db,'a',now,'start'),null)
+ assert.throws(build,/vacation/)
+})

@@ -24,7 +24,7 @@ const duties=alias=>`FROM deployments d LEFT JOIN castle_events battle ON battle
 // Count orders plus each one-way change (recall or launch). The exact number of source rows is checked
 // in the INSERT so two concurrent orders cannot spend the same stock or space.
 export function versionGuard(alias){
-  const sources=['FROM castle_events WHERE awarded=1',matching('market_offers',alias)+' AND canceled IS NOT NULL',...purchases.map(t=>matching(t,alias)),outbound(alias),inbound(alias),spies(alias),engagements(alias),engagements(alias)+' AND impact IS NOT NULL AND settled=1']
+  const sources=['FROM retired_towns WHERE seat IS NOT NULL','FROM castle_events WHERE awarded=1',matching('market_offers',alias)+' AND canceled IS NOT NULL',...purchases.map(t=>matching(t,alias)),outbound(alias),inbound(alias),spies(alias),engagements(alias),engagements(alias)+' AND impact IS NOT NULL AND settled=1']
   return '('+sources.map(source=>'(SELECT count(*) '+source+')').join('+')+
     '+(SELECT count(*)+count(d.recalled)+count(battle.rally) '+duties(alias)+'))=?'
 }
@@ -32,8 +32,10 @@ export function versionGuard(alias){
 // Keep historical events on the server. Shipments reserve their space at
 // departure, and the cargo itself becomes usable only on arrival.
 export const archiveSql=`json_object('county',c.county,'slot',c.slot,'founded',c.founded,'since',c.storage_since,'upkeepSince',c.upkeep_since,'yieldsSince',c.yields_since,'goldSince',c.gold_since,'workersSince',c.workers_since,
+ 'breaks',json((SELECT json_group_array(json_array(started,ended)) FROM holidays WHERE county=c.county AND slot=c.slot)),
  'owner',c.player,'subjects',${taxSources},'titles',json((SELECT json_group_array(json_array(returned,prize,commander)) FROM
-     (SELECT returned,prize,commander FROM castle_events WHERE awarded=1 ORDER BY returned,rowid))),
+     (SELECT returned,prize,commander FROM (SELECT returned,prize,commander,rowid AS seq FROM castle_events WHERE awarded=1
+      UNION ALL SELECT ended,seat,'retired:'||id,900000000+id FROM retired_towns WHERE seat IS NOT NULL) ORDER BY returned,seq))),
  'civil',json((SELECT json_group_array(json_array(action,subject,amount,gold,started,finish)) ${matching('civic_orders','c')})),
  'orders', json((SELECT json_group_array(json_array(started,first_material,first_amount,second_material,second_amount,
                    built,good,level,gold_cost)) ${matching('upgrades','c')})),
@@ -344,7 +346,13 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
     events.push({time,apply:()=>{reserved[g]+=amount}})
     if(arrival<=now)events.push({time:arrival,apply:()=>{reserved[g]-=amount;stock[g]+=amount-stolen}})
   }
+  let paused=false
+  for(const [start,end] of log.breaks||[]){
+    if(start<=now)events.push({time:start,apply(){paused=true}})
+    if(end!=null&&end<=now)events.push({time:end,apply(){paused=false}})
+  }
   function grow(until){
+    if(paused){at=until;return}
     if(until<=at)return
     const hours=(until-at)/3600
     treasury.minted+=treasury.rate*Math.max(0,until-Math.max(at,goldStart))/3600
@@ -407,6 +415,7 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   treasury.minted+=treasury.tax.received
   treasury.balance=(now>=goldStart?10:0)+treasury.minted+treasury.sales-treasury.spent
   const availableFleet={wagon:fleet.wagon-busyFleet.wagon,caravel:fleet.caravel-busyFleet.caravel}
+  if(paused){treasury.rate=0;for(const g of freightGoods)rates[g]=upkeep[g]=0}
   return {civic,version,slot:log.slot,alliedUnits,watchtower,treasury,availableFleet,listed,shipbuilding,bonus,hiddenLoot,output,upkeep,spent,stock,reserved,storehouse,rates,levels,pending,fleet,castle,troops,defenders,barracks,training}
 }
 

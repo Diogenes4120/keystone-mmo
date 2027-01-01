@@ -53,9 +53,44 @@ const playerCard=(()=>{
     b.textContent=title;span.textContent=detail;row.append(b,span)
     return row
   }
+  const panel=document.createElement('section')
+  el('profileTitles').after(panel)
+  panel.style.cssText='margin:12px 0;padding:12px;border:1px solid #aa8f60;border-radius:8px'
+  async function vacationPanel(p){
+    panel.hidden=true
+    if(!p.mine||!p.home)return
+    const url='/api/vacation'
+    try{
+      const r=await keystoneAccount.request(url,{cache:'no-store'})
+      if(!r.ok||current!==p)return
+      const {vacation}=await r.json()
+      if(current!==p)return
+      const button=document.createElement('button')
+      button.className='mainAction'
+      const locked=vacation&&Date.now()<vacation.unlock*1000
+      button.textContent=vacation?'Return to play':'Start vacation'
+      button.disabled=!!locked
+      const rules='Your holdings are protected from attack and inactivity removal. Production, upkeep, trade and orders stop. Open listings close. You must return manually after at least 7 days.'
+      panel.replaceChildren(info(vacation?'Vacation active':'Vacation mode',vacation?
+        rules+' Earliest return '+new Date(vacation.unlock*1000).toLocaleString()+'.':
+        'After 30 inactive days outside vacation your town is removed and your seat released. Your account stays. Vacation rules — '+rules+' Finish all orders and trips first.'),button)
+      panel.hidden=false
+      button.onclick=async()=>{
+        if(!confirm(vacation?'Return now and lose attack protection?':rules+' Start vacation?'))return
+        button.disabled=true
+        try{
+          const response=await keystoneAccount.request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:vacation?'end':'start'})})
+          if(response.ok)return location.reload()
+          feedback.textContent=(await response.json()).error
+        }catch{feedback.textContent='Could not confirm vacation status. Reopen your profile.'}
+        button.disabled=false
+      }
+    }catch{if(current===p)feedback.textContent='Vacation status unavailable.'}
+  }
   async function view(p,entry){
     current=p
     if(p.mine)setUser(p)
+    vacationPanel(p)
     show('playerView',p.mine?'My profile':'Player profile')
     el('playerPhoto').src=p.portrait||'crest.svg'
     el('playerName').textContent=p.name||('Mayor of '+p.home.name)

@@ -1,3 +1,5 @@
+import {sweep} from '../db/vacation.mjs'
+import {settleBattles} from '../db/battles.mjs'
 import {createServer} from 'node:http'
 import {mkdirSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
@@ -47,5 +49,12 @@ const server=createServer(async(req,res)=>{
     end(500,'Could not process the request')
   }
 })
+setInterval(async()=>{
+  try{
+    const now=Math.floor(Date.now()/1000)
+    await settleBattles(DB,now)
+    await sweep(DB,now)
+  }catch(error){console.error("Town cleanup failed",error)}
+},3600000).unref()
 server.listen(port,()=>console.log('Keystone listening on port '+port))
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>DB.close()))
