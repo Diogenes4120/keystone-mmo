@@ -1,5 +1,5 @@
 import {atlas} from '../shared/map.mjs'
-import {goldRate,townHallName} from '../shared/buildings.mjs'
+import {goldBoostStart,goldRate,townHallName} from '../shared/buildings.mjs'
 import {baseCounty,seatRole} from '../shared/routes.mjs'
 
 // Only gold minted after the rollout is taxable. Existing balances, commerce
@@ -42,7 +42,8 @@ function mint([county,start,halls,research,pauses=[],until]){
     if(end!=null)changes.push({time:end,paused:false})
   }
   if(until!=null)changes.push({time:until,paused:true})
-  let paused=false,level=1,bonus=0,rate=goldRate(1),at=start,gold=0
+  if(start<goldBoostStart)changes.push({time:goldBoostStart})
+  let paused=false,level=1,bonus=0,rate=goldRate(1,start),at=start,gold=0
   const timeline=[{at,gold,rate}]
   for(const change of changes.sort((a,b)=>a.time-b.time)){
     const time=Math.max(start,change.time)
@@ -50,7 +51,7 @@ function mint([county,start,halls,research,pauses=[],until]){
     level=change.level??level
     bonus=change.bonus??bonus
     paused=change.paused??paused
-    rate=paused?0:goldRate(level)*(1+.05*bonus)
+    rate=paused?0:goldRate(level,time)*(1+.05*bonus)
     at=time
     timeline.push({at,gold,rate})
   }

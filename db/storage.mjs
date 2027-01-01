@@ -2,7 +2,7 @@ import {taxSources,taxes} from './reigns.mjs'
 import {fights,stolen} from './convoy-sql.mjs'
 import {atlas} from '../shared/map.mjs'
 import {createTravel,convoySize,freightGoods,hourlyRates,cityProvinces,titleBonus,seatRole} from '../shared/routes.mjs'
-import {fieldSupply,populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,fortShortages,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
+import {fieldSupply,populationLimit,carePercent,crewSize,researchFields,watchName,townHallName,goldBoostStart,goldRate,buildingRate,storageCapacity,castleName,wallStrength,garrisonLimit,garrisonDefense,fortShortages,combatTypes,shipLimit,isShip,unitUpkeep} from '../shared/buildings.mjs'
 
 const workerBonus=.002
 export const productionFactor=(good,civic,bonus=workerBonus)=>civic?1+bonus*civic.workers[good]+.05*civic.research[['Grain','Fish'].includes(good)?'Agriculture':'Industry']:1
@@ -79,7 +79,8 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   const upkeep=goods(0),spent=goods(0)
   const rates=Object.fromEntries(freightGoods.map((g,i)=>[g,base[i]]))
   // The treasury is separate from freight and has no warehouse limit.
-  const treasury={level:1,rate:goldRate(1),minted:0,sales:0,spent:0}
+  let at=log.founded??now
+  const treasury={level:1,rate:goldRate(1,at),minted:0,sales:0,spent:0}
   const civic={workers:goods(0),hospital:1,wounded:{},research:Object.fromEntries(Object.keys(researchFields).map(k=>[k,0]))}
   const injuryPoints={}
   // Earlier production and spending must replay at the original worker rate.
@@ -87,7 +88,7 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   let bonusPerWorker=workersSince>(log.founded??now) ? .02 : workerBonus
   function recalculate(){
     freightGoods.forEach((g,i)=>{rates[g]=buildingRate(base[i],levels[g])*productionFactor(g,civic,bonusPerWorker)})
-    treasury.rate=goldRate(treasury.level)*(1+.05*civic.research.Commerce)
+    treasury.rate=goldRate(treasury.level,at)*(1+.05*civic.research.Commerce)
   }
   let watchtower=1
   const storehouse={level:1,capacity:storageCapacity(1)}
@@ -104,8 +105,8 @@ export function inventory(archive,now,{excludeOrdersAtBoundary=false}={}){
   const pending={},fleet={wagon:1,caravel:coastal?1:0},events=[]
   const busyFleet={wagon:0,caravel:0},listed=goods(0)
   let shipbuilding=null
-  let at=log.founded??now
   const goldStart=Math.max(at,log.goldSince??at)
+  if(at<goldBoostStart&&goldBoostStart<=now)events.push({time:goldBoostStart,apply:recalculate})
   if(workersSince>at&&workersSince<=now)events.push({time:workersSince,apply:()=>{
     bonusPerWorker=workerBonus
     recalculate()

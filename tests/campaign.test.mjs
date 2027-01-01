@@ -115,7 +115,7 @@ test('Taxes follow actual reigns, exclude the ruler, stop at promotion, and reco
   assert.equal(start.community.rulers[0].guild,'Frontier')
   assert.equal(own(start).tax.received,0)
   assert.equal(own(start).tax.paidRate,0)
-  assert.equal(own(start).tax.receivedRate,.4)
+  assert.equal(own(start).tax.receivedRate,.52)
   assert.equal(own(await call(3,begin+36000)).tax.Count,0)
   const tax=own(await call(1,begin+36000)).tax
   assert.equal(tax.Count,2)
@@ -126,7 +126,7 @@ test('Taxes follow actual reigns, exclude the ruler, stop at promotion, and reco
   const after=await call(0,crown)
   assert.equal(after.community.rulers[1].end,crown)
   assert.equal(after.community.rulers[0].start,crown)
-  assert.equal(own(after).tax.receivedRate,.2)
+  assert.equal(own(after).tax.receivedRate,.26)
   const next=crown+36000
   assert.equal(own(await call(0,next)).tax.received,6)
   assert.equal(own(await call(1,next)).tax.King,1)
@@ -140,8 +140,8 @@ test('Upgraded Town Hall levies reconcile through a hostile succession and appea
   await call(1,begin,{good:'Town Hall',level:1})
   const now=begin+36000
   const tax=async(i,at)=>own(await call(i,at)).tax
-  assert.ok(Math.abs((await tax(0,now)).receivedRate-.41)<1e-6)
-  assert.equal((await tax(1,now)).paidRate,.21)
+  assert.ok(Math.abs((await tax(0,now)).receivedRate-.533)<1e-6)
+  assert.equal((await tax(1,now)).paidRate,.273)
   assert.equal((await call(0,now,'desk')).tax.received,4)
   const next=(await call(2,now,hit)).battle.returned
   const history=(await call(2,next)).community.rulers
@@ -149,7 +149,7 @@ test('Upgraded Town Hall levies reconcile through a hostile succession and appea
   assert.equal(history[0].start,next)
   const a=await tax(0,next+36e4),b=await tax(1,next+36e4),c=await tax(2,next+36e4)
   assert.equal(a.received,4)
-  assert.equal(c.received,41)
+  assert.equal(c.received,53)
   assert.equal(a.Count+b.Count+c.Count,a.received+c.received)
 })
 

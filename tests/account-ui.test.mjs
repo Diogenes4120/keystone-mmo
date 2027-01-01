@@ -24,7 +24,7 @@ async function page({saved=false,configured=true,search='?account=signup'}={}){
   }
   const account=runInNewContext(source+'\nkeystoneAccount',{
     document:{getElementById:field,visibilityState:'visible',addEventListener:(k,f)=>events[k]=f},
-    fakeSdk,URLSearchParams,Response,Headers,setTimeout(){},
+    window:{addEventListener:(k,f)=>events[k]=f},fakeSdk,URLSearchParams,Response,Headers,setTimeout(){},
     location:{search,reload(){calls.push('reload')}},
     localStorage:{getItem:()=>1,setItem(){}},
     async fetch(path,init){
@@ -80,9 +80,9 @@ test('Reset returns to login and an unconfigured site never accepts credentials'
 
 function profilePage(profile){
   const events={},fields={},calls=[]
-  const field=id=>fields[id]??={hidden:false,setAttribute(){},querySelector:field,showModal(){calls.push('profile')}}
+  const field=id=>fields[id]??={hidden:false,setAttribute(){},after(){},querySelector:field,showModal(){calls.push('profile')}}
   const card=runInNewContext(readFileSync('public/profile.js','utf8')+'\nplayerCard',{
-    document:{getElementById:field,querySelector:()=>null},
+    document:{getElementById:field,querySelector:()=>null,createElement:()=>({style:{}})},
     window:{addEventListener:(event,fn)=>events[event]=fn},
     keystoneAccount:{ready:Promise.resolve(),request:async()=>Response.json(profile)},
     goHome:()=>calls.push(['map',card.homeCounty()]),

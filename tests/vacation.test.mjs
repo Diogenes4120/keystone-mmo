@@ -25,7 +25,7 @@ test('vacation freezes both holdings and never catches up',async t=>{
  await sweep(db,now+40*day)
  assert.equal(await vacation(db,'a',now+40*day,'end'),null)
  assert.deepEqual(state(now+40*day).stock,before.stock)
- assert.equal(state(now+40*day+3600).treasury.balance,before.treasury.balance+10)
+ assert.equal(state(now+40*day+3600).treasury.balance,before.treasury.balance+13)
 })
 test('expired home frees its slot without transferring inventory',async t=>{
  const {db,found,state,run}=fixture(t)
@@ -85,7 +85,7 @@ test('day 90 automatically returns both holdings, day 120 releases the idle home
  const frozen=state(now+90*day-1).treasury.balance
  await sweep(db,now+90*day)
  assert.equal(await status(db,'a'),null)
- assert.equal(state(now+90*day+3600).treasury.balance,frozen+10)
+ assert.equal(state(now+90*day+3600).treasury.balance,frozen+13)
  await sweep(db,now+120*day-1)
  assert.ok(state(now))
  await sweep(db,now+120*day)

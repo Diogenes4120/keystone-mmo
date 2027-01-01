@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {database} from './sqlite.mjs'
 import {transportApi} from '../db/transport.mjs'
-import {goldRate,goldFee,upgradeSeconds,hallCost} from '../shared/buildings.mjs'
+import {taxes} from '../db/reigns.mjs'
+import {goldBoostStart,goldRate,goldFee,upgradeSeconds,hallCost} from '../shared/buildings.mjs'
 import {dayRange} from '../db/desk.mjs'
 
 const [start,end]=dayRange('2026-12-30')
@@ -41,7 +42,8 @@ test('Each city produces gold offline, changes rate on completion, and keeps ear
   assert.deepEqual((await desk(start+7200)).gold,{earned:20,spent:2,balance:28})
   const full=await api(start+100*3600)
   assert.equal(full.stock.Lumber,full.storehouse.capacity)
-  assert.equal(full.treasury.balance,1057)
+  const boostedHours=(start+100*3600-goldBoostStart)/3600
+  assert.equal(full.treasury.balance,8+Math.floor(10*30/3600+10.5*(100-30/3600-boostedHours)+13.65*boostedHours))
   assert.deepEqual((await api(start+100*3600)).treasury,full.treasury)
 })
 test('Existing construction stays paid, income starts at rollout and midnight charges belong to the correct date',async()=>{
@@ -79,4 +81,44 @@ test('Town Hall upgrade fees, materials, duration and compounding are enforced t
     assert.equal((await api(now)).treasury.rate,goldRate(level+1))
   }
   await api(now,{level:50},400)
+})
+
+test('The 30% gold boost applies to all levels and only to time after rollout',async()=>{
+  for(let level=1;level<=50;level++){
+    const old=10*1.05**(level-1)
+    assert.equal(goldRate(level,goldBoostStart-1),old)
+    assert.ok(Math.abs(goldRate(level,goldBoostStart)-old*1.3)<1e-9)
+  }
+  const {api,db}=setup()
+  db.prepare("UPDATE cities SET gold_since=? WHERE county='Centre'").bind(goldBoostStart-3600).run()
+  assert.deepEqual((await api(goldBoostStart-1)).treasury,{balance:19,rate:10,level:1})
+  assert.deepEqual((await api(goldBoostStart)).treasury,{balance:20,rate:13,level:1})
+  assert.equal((await api(goldBoostStart+3600)).treasury.balance,33)
+})
+
+test('Count and King levies share the same production cutoff as their taxpayers',()=>{
+  const founded=goldBoostStart-36000,now=goldBoostStart+36000
+  const titles=[[founded,'Centre · Count','count'],[founded,'Elk · King','king']]
+  const city={county:'Centre',owner:'town',founded,titles,orders:[],civil:[]}
+  const subjects=[['Centre',founded,[],[]]]
+  const paid=taxes(city,now)
+  assert.equal(paid.Count,4)
+  assert.equal(paid.King,2)
+  assert.equal(taxes({...city,owner:'count',subjects},now).received,paid.Count)
+  assert.equal(taxes({...city,owner:'king',subjects},now).received,paid.King)
+})
+
+test('Both estate types receive the same increase with Commerce',async()=>{
+  const {db}=setup()
+  for(const county of ['Centre · Count','Elk · King']){
+    db.prepare("INSERT INTO cities(county,slot,name,player,founded) VALUES(?,1,'Estate','me',?)").bind(county,goldBoostStart-7200).run()
+    db.prepare("INSERT INTO civic_orders(id,county,slot,action,subject,amount,gold,started,finish,actor,note) VALUES(?,?,1,'research','Commerce',1,0,?,?,'me','')").bind(crypto.randomUUID(),county,goldBoostStart-4000,goldBoostStart-3600).run()
+  }
+  const {cityArchive,inventory}=await import('../db/storage.mjs')
+  for(const county of ['Centre · Count','Elk · King']){
+    const {archive}=db.prepare(cityArchive).bind(county,'me').all().results[0]
+    const old=inventory(archive,goldBoostStart-1).treasury.rate
+    assert.equal(old,10.5)
+    assert.equal(inventory(archive,goldBoostStart).treasury.rate,old*1.3)
+  }
 })

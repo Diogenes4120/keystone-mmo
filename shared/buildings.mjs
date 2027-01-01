@@ -1,6 +1,8 @@
 export const levelCap=50
 export const townHallName='Town Hall'
-export const goldRate=level=>buildingRate(10,level)
+// Replay gold earned before the increase at its original rate.
+export const goldBoostStart=Date.parse('2027-01-01T04:57:00Z')/1000
+export const goldRate=(level,time=Infinity)=>buildingRate(time<goldBoostStart?10:13,level)
 export const goldFee=level=>level>=levelCap?0:Math.ceil(2*1.15**(level-1))
 export function hallCost(level){
   if(level>=levelCap)return []
